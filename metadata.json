@@ -1,0 +1,6 @@
+{
+  "name": "ColorMate AI",
+  "description": "AI Color Recognition & Accessibility Assistant with ColorADD symbols, Thai voice guidance, color confusion alerts, and interactive learning.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

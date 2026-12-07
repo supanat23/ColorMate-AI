@@ -1,0 +1,27 @@
+{
+  "packVersion": "1.0",
+  "licensedPackInstalled": false,
+  "licenseNote": "ColorADD is a registered trademark and copyrighted universal color identification system by Miguel Neiva / ColorADD.Social. Place officially licensed symbol image assets in this directory and set licensedPackInstalled to true (or provide PNG/WEBP files matching the filenames below).",
+  "expectedFiles": {
+    "red": "coloradd_red.png",
+    "yellow": "coloradd_yellow.png",
+    "blue": "coloradd_blue.png",
+    "black": "coloradd_black.png",
+    "white": "coloradd_white.png",
+    "orange": "coloradd_orange.png",
+    "green": "coloradd_green.png",
+    "purple": "coloradd_purple.png",
+    "brown": "coloradd_brown.png",
+    "grey": "coloradd_grey.png",
+    "pink": "coloradd_pink.png",
+    "light_blue": "coloradd_light_blue.png",
+    "dark_blue": "coloradd_dark_blue.png",
+    "light_green": "coloradd_light_green.png",
+    "dark_green": "coloradd_dark_green.png",
+    "dark_red": "coloradd_dark_red.png",
+    "light_yellow": "coloradd_light_yellow.png",
+    "dark_orange": "coloradd_dark_orange.png",
+    "light_purple": "coloradd_light_purple.png",
+    "dark_purple": "coloradd_dark_purple.png"
+  }
+}

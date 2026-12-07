@@ -1,0 +1,138 @@
+package com.example.color
+
+import com.example.model.ColorConfusionWarning
+import com.example.model.ColorFamily
+import com.example.model.ColorVisionProfile
+import com.example.model.DetectedColorChip
+
+object ColorConfusionDetector {
+
+    private val protanConfusionPairs: Set<Pair<ColorFamily, ColorFamily>> = setOf(
+        ColorFamily.RED to ColorFamily.GREEN,
+        ColorFamily.RED to ColorFamily.BROWN,
+        ColorFamily.RED to ColorFamily.BLACK,
+        ColorFamily.ORANGE to ColorFamily.GREEN,
+        ColorFamily.PURPLE to ColorFamily.BLUE,
+        ColorFamily.PINK to ColorFamily.GREY,
+        ColorFamily.PINK to ColorFamily.BLUE
+    )
+
+    private val deutanConfusionPairs: Set<Pair<ColorFamily, ColorFamily>> = setOf(
+        ColorFamily.RED to ColorFamily.GREEN,
+        ColorFamily.GREEN to ColorFamily.BROWN,
+        ColorFamily.ORANGE to ColorFamily.GREEN,
+        ColorFamily.PURPLE to ColorFamily.BLUE,
+        ColorFamily.PINK to ColorFamily.GREY,
+        ColorFamily.GREEN to ColorFamily.YELLOW
+    )
+
+    private val tritanConfusionPairs: Set<Pair<ColorFamily, ColorFamily>> = setOf(
+        ColorFamily.BLUE to ColorFamily.GREEN,
+        ColorFamily.YELLOW to ColorFamily.PINK,
+        ColorFamily.YELLOW to ColorFamily.WHITE,
+        ColorFamily.YELLOW to ColorFamily.PURPLE,
+        ColorFamily.BLUE to ColorFamily.GREY,
+        ColorFamily.ORANGE to ColorFamily.RED
+    )
+
+    private val achromatopsiaConfusionPairs: Set<Pair<ColorFamily, ColorFamily>> = setOf(
+        ColorFamily.RED to ColorFamily.GREEN,
+        ColorFamily.BLUE to ColorFamily.GREEN,
+        ColorFamily.RED to ColorFamily.BLUE,
+        ColorFamily.ORANGE to ColorFamily.GREEN,
+        ColorFamily.PURPLE to ColorFamily.BROWN,
+        ColorFamily.PINK to ColorFamily.GREY,
+        ColorFamily.YELLOW to ColorFamily.WHITE
+    )
+
+    private val neutralFamilies = setOf(ColorFamily.BLACK, ColorFamily.WHITE, ColorFamily.GREY)
+
+    fun evaluate(
+        profile: ColorVisionProfile,
+        primaryChip: DetectedColorChip,
+        sceneChips: List<DetectedColorChip>
+    ): ColorConfusionWarning? {
+        val uniqueByFamily = LinkedHashMap<ColorFamily, DetectedColorChip>()
+        uniqueByFamily[primaryChip.family] = primaryChip
+        for (chip in sceneChips) {
+            if (!uniqueByFamily.containsKey(chip.family)) {
+                uniqueByFamily[chip.family] = chip
+            }
+        }
+
+        val candidatePairs = when (profile) {
+            ColorVisionProfile.PROTAN -> protanConfusionPairs
+            ColorVisionProfile.DEUTAN -> deutanConfusionPairs
+            ColorVisionProfile.TRITAN -> tritanConfusionPairs
+            ColorVisionProfile.ACHROMATOPSIA -> achromatopsiaConfusionPairs
+            ColorVisionProfile.NONE -> protanConfusionPairs + deutanConfusionPairs
+        }
+
+        val familiesPresent = uniqueByFamily.keys.toList()
+        for (pair in candidatePairs) {
+            if (pair.first in familiesPresent && pair.second in familiesPresent) {
+                val firstChip = uniqueByFamily.getValue(pair.first)
+                val secondChip = uniqueByFamily.getValue(pair.second)
+                val messageTh = buildWarningMessage(profile, firstChip, secondChip)
+                return ColorConfusionWarning(
+                    profile = profile,
+                    conflictingColors = listOf(firstChip, secondChip),
+                    warningMessageTh = messageTh,
+                    disclaimerTh = "หมายเหตุ: เป็นการประเมินเบื้องต้นตามโปรไฟล์ที่เลือกเท่านั้น ความสามารถในการแยกสีจริงแตกต่างกันในแต่ละบุคคล"
+                )
+            }
+        }
+
+        // For Achromatopsia, any 2 distinct chromatic colors in the scene can look like shades of grey
+        if (profile == ColorVisionProfile.ACHROMATOPSIA) {
+            val chromaticChips = uniqueByFamily.values.filter { it.family !in neutralFamilies }
+            if (chromaticChips.size >= 2) {
+                val firstChip = chromaticChips[0]
+                val secondChip = chromaticChips[1]
+                return ColorConfusionWarning(
+                    profile = profile,
+                    conflictingColors = listOf(firstChip, secondChip),
+                    warningMessageTh = buildWarningMessage(profile, firstChip, secondChip),
+                    disclaimerTh = "หมายเหตุ: เป็นการประเมินเบื้องต้นตามโปรไฟล์ที่เลือกเท่านั้น ความสามารถในการแยกสีจริงแตกต่างกันในแต่ละบุคคล"
+                )
+            }
+        }
+        return null
+    }
+
+    fun getReferencePairsForProfile(profile: ColorVisionProfile): List<Pair<ColorFamily, ColorFamily>> {
+        return when (profile) {
+            ColorVisionProfile.PROTAN -> protanConfusionPairs.toList()
+            ColorVisionProfile.DEUTAN -> deutanConfusionPairs.toList()
+            ColorVisionProfile.TRITAN -> tritanConfusionPairs.toList()
+            ColorVisionProfile.ACHROMATOPSIA -> achromatopsiaConfusionPairs.toList()
+            ColorVisionProfile.NONE -> listOf(
+                ColorFamily.RED to ColorFamily.GREEN,
+                ColorFamily.PURPLE to ColorFamily.BLUE,
+                ColorFamily.BLUE to ColorFamily.GREEN,
+                ColorFamily.YELLOW to ColorFamily.PINK
+            )
+        }
+    }
+
+    private fun buildWarningMessage(
+        profile: ColorVisionProfile,
+        first: DetectedColorChip,
+        second: DetectedColorChip
+    ): String {
+        val c1 = first.family.labelTh
+        val c2 = second.family.labelTh
+        return when (profile) {
+            ColorVisionProfile.NONE ->
+                "คำเตือนเบื้องต้น: ตรวจพบ${c1}และ${c2}ในภาพ ซึ่งอาจเป็นคู่สีที่แยกแยะได้ยากสำหรับผู้มีภาวะตาบอดสีบางประเภท (เป็นการประเมินเบื้องต้นเท่านั้น)"
+            ColorVisionProfile.PROTAN ->
+                "คำเตือนสำหรับโปรไฟล์ ${profile.titleEn}: ตรวจพบ${c1}และ${c2}ในภาพ ซึ่งอาจแยกแยะได้ยากสำหรับผู้มีภาวะตาบอดสีแดงบางราย (เป็นการประเมินเบื้องต้นเท่านั้น)"
+            ColorVisionProfile.DEUTAN ->
+                "คำเตือนสำหรับโปรไฟล์ ${profile.titleEn}: ตรวจพบ${c1}และ${c2}ในภาพ ซึ่งอาจแยกแยะได้ยากสำหรับผู้มีภาวะตาบอดสีเขียวบางราย (เป็นการประเมินเบื้องต้นเท่านั้น)"
+            ColorVisionProfile.TRITAN ->
+                "คำเตือนสำหรับโปรไฟล์ ${profile.titleEn}: ตรวจพบ${c1}และ${c2}ในภาพ ซึ่งอาจแยกแยะได้ยากสำหรับผู้มีภาวะตาบอดสีน้ำเงิน–เหลืองบางราย (เป็นการประเมินเบื้องต้นเท่านั้น)"
+            ColorVisionProfile.ACHROMATOPSIA ->
+                "คำเตือนสำหรับโปรไฟล์ ${profile.titleEn}: ตรวจพบ${c1}และ${c2}ในภาพ ซึ่งผู้ที่มองไม่เห็นสีเลยอาจเห็นเป็นโทนสีเทาใกล้เคียงกัน แนะนำให้ตรวจสอบสัญลักษณ์ ColorADD (เป็นการประเมินเบื้องต้นเท่านั้น)"
+        }
+    }
+}
