@@ -2,6 +2,8 @@ name: Build Android APK
 
 on:
   push:
+    branches:
+      - '**'
   pull_request:
   workflow_dispatch:
 
@@ -9,6 +11,8 @@ jobs:
   build-apk:
     name: Build ColorMate AI Debug APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -56,3 +60,16 @@ jobs:
           name: ColorMate-AI-debug-apk
           path: dist/ColorMate-AI-debug.apk
           retention-days: 30
+
+      - name: Publish Latest APK to Releases (for GitHub Mobile App)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes || true
+          git push origin :refs/tags/latest || true
+          gh release create latest dist/ColorMate-AI-debug.apk \
+            --target "${{ github.sha }}" \
+            --title "ColorMate AI Latest APK" \
+            --notes "Automatic APK build from commit ${{ github.sha }}"
