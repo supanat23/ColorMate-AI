@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -49,8 +50,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.UserPreferences
+import com.example.ui.components.AppUpdateSection
 import com.example.ui.components.ColorAddLicenseGuideDialog
 import com.example.ui.components.ScreenTopBar
+import com.example.viewmodel.UpdateCheckUiState
 import kotlin.math.abs
 
 @Composable
@@ -63,6 +66,11 @@ fun SettingsScreen(
     onSetSpeechRate: (Float) -> Unit,
     onSetFontScale: (Float) -> Unit,
     onSetConfusionAlertEnabled: (Boolean) -> Unit,
+    onSetHapticEnabled: (Boolean) -> Unit = {},
+    updateState: UpdateCheckUiState = UpdateCheckUiState.Idle,
+    onCheckLatestUpdate: (String) -> Unit = {},
+    onSaveGithubRepo: (String) -> Unit = {},
+    onDismissUpdateDialog: () -> Unit = {},
     onOpenColorAlertSettings: () -> Unit,
     onReopenVisionSetup: () -> Unit = {},
     onTestThaiVoice: () -> Unit,
@@ -148,6 +156,15 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // App Update Checker (GitHub Releases)
+            AppUpdateSection(
+                savedGithubRepo = preferences.githubRepo,
+                updateState = updateState,
+                onCheckLatestUpdate = onCheckLatestUpdate,
+                onSaveGithubRepo = onSaveGithubRepo,
+                onDismissUpdateDialog = onDismissUpdateDialog
+            )
 
             // Voice Assistant Settings
             Card(
@@ -342,6 +359,42 @@ fun SettingsScreen(
                         checked = preferences.confusionAlertEnabled,
                         onCheckedChange = onSetConfusionAlertEnabled,
                         modifier = Modifier.testTag("settings_alert_switch")
+                    )
+                }
+            }
+
+            // Haptic Feedback Toggle
+            Card(
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Vibration, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column {
+                            Text("การสั่นตอบสนอง (Haptic Feedback)", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "สั่นยืนยันการถ่ายภาพ การตรวจจับสี และการเลื่อนเป้า",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = preferences.hapticEnabled,
+                        onCheckedChange = onSetHapticEnabled,
+                        modifier = Modifier.testTag("settings_haptic_switch")
                     )
                 }
             }

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.BuildConfig
 import com.example.model.CameraVisionMode
 import com.example.model.ColorVisionProfile
 import kotlinx.coroutines.flow.Flow
@@ -26,13 +27,15 @@ data class UserPreferences(
     val severityLevel: Float = 0.70f,
     val voiceEnabled: Boolean = true,
     val autoSpeakResult: Boolean = true,
+    val hapticEnabled: Boolean = true,
     val speechRate: Float = 1.0f,
     val fontScale: Float = 1.0f,
     val confusionAlertEnabled: Boolean = true,
     val completedLessons: Set<String> = emptySet(),
     val bestMatchingScore: Int = 0,
     val bestQuizScore: Int = 0,
-    val quizAttempts: Int = 0
+    val quizAttempts: Int = 0,
+    val githubRepo: String = BuildConfig.GITHUB_REPO
 ) {
     val effectiveThemeProfile: ColorVisionProfile
         get() = if (visionProfile == ColorVisionProfile.NONE) {
@@ -53,6 +56,7 @@ class UserPreferencesRepository(private val context: Context) {
         val SEVERITY_LEVEL = floatPreferencesKey("severity_level")
         val VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
         val AUTO_SPEAK_RESULT = booleanPreferencesKey("auto_speak_result")
+        val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
         val SPEECH_RATE = floatPreferencesKey("speech_rate")
         val FONT_SCALE = floatPreferencesKey("font_scale")
         val CONFUSION_ALERT_ENABLED = booleanPreferencesKey("confusion_alert_enabled")
@@ -60,6 +64,7 @@ class UserPreferencesRepository(private val context: Context) {
         val BEST_MATCHING_SCORE = intPreferencesKey("best_matching_score")
         val BEST_QUIZ_SCORE = intPreferencesKey("best_quiz_score")
         val QUIZ_ATTEMPTS = intPreferencesKey("quiz_attempts")
+        val GITHUB_REPO = stringPreferencesKey("github_repo")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.colorMateDataStore.data.map { prefs ->
@@ -83,13 +88,15 @@ class UserPreferencesRepository(private val context: Context) {
             severityLevel = (prefs[Keys.SEVERITY_LEVEL] ?: 0.70f).coerceIn(0.1f, 1.0f),
             voiceEnabled = prefs[Keys.VOICE_ENABLED] ?: true,
             autoSpeakResult = prefs[Keys.AUTO_SPEAK_RESULT] ?: true,
+            hapticEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
             speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.6f, 1.6f),
             fontScale = (prefs[Keys.FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.4f),
             confusionAlertEnabled = prefs[Keys.CONFUSION_ALERT_ENABLED] ?: true,
             completedLessons = prefs[Keys.COMPLETED_LESSONS] ?: emptySet(),
             bestMatchingScore = prefs[Keys.BEST_MATCHING_SCORE] ?: 0,
             bestQuizScore = prefs[Keys.BEST_QUIZ_SCORE] ?: 0,
-            quizAttempts = prefs[Keys.QUIZ_ATTEMPTS] ?: 0
+            quizAttempts = prefs[Keys.QUIZ_ATTEMPTS] ?: 0,
+            githubRepo = prefs[Keys.GITHUB_REPO]?.ifBlank { BuildConfig.GITHUB_REPO } ?: BuildConfig.GITHUB_REPO
         )
     }
 
@@ -150,6 +157,10 @@ class UserPreferencesRepository(private val context: Context) {
         context.colorMateDataStore.edit { it[Keys.AUTO_SPEAK_RESULT] = enabled }
     }
 
+    suspend fun setHapticEnabled(enabled: Boolean) {
+        context.colorMateDataStore.edit { it[Keys.HAPTIC_ENABLED] = enabled }
+    }
+
     suspend fun setSpeechRate(rate: Float) {
         context.colorMateDataStore.edit { it[Keys.SPEECH_RATE] = rate.coerceIn(0.6f, 1.6f) }
     }
@@ -182,6 +193,17 @@ class UserPreferencesRepository(private val context: Context) {
             val best = prefs[Keys.BEST_QUIZ_SCORE] ?: 0
             if (score > best) prefs[Keys.BEST_QUIZ_SCORE] = score
             prefs[Keys.QUIZ_ATTEMPTS] = (prefs[Keys.QUIZ_ATTEMPTS] ?: 0) + 1
+        }
+    }
+
+    suspend fun setGithubRepo(repoSlug: String) {
+        context.colorMateDataStore.edit { prefs ->
+            val trimmed = repoSlug.trim()
+            if (trimmed.isBlank()) {
+                prefs.remove(Keys.GITHUB_REPO)
+            } else {
+                prefs[Keys.GITHUB_REPO] = trimmed
+            }
         }
     }
 }

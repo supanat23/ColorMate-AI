@@ -19,6 +19,11 @@ android {
     versionCode = 1
     versionName = "1.0"
 
+    val ciRepo = (System.getenv("GITHUB_REPOSITORY") ?: "").replace("\"", "")
+    val ciCommit = (System.getenv("GITHUB_SHA") ?: "").replace("\"", "")
+    buildConfigField("String", "GITHUB_REPO", "\"$ciRepo\"")
+    buildConfigField("String", "BUILD_COMMIT_SHA", "\"$ciCommit\"")
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

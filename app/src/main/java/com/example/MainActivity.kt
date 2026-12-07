@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
             val preferences by viewModel.preferences.collectAsStateWithLifecycle()
             val scanState by viewModel.scanState.collectAsStateWithLifecycle()
             val resultState by viewModel.resultState.collectAsStateWithLifecycle()
+            val updateState by viewModel.updateState.collectAsStateWithLifecycle()
             val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
             val ttsStatusNote by viewModel.ttsStatusNote.collectAsStateWithLifecycle()
 
@@ -123,6 +124,8 @@ class MainActivity : ComponentActivity() {
                             visionProfile = preferences.visionProfile,
                             cameraVisionMode = preferences.cameraVisionMode,
                             severityLevel = preferences.severityLevel,
+                            hapticEnabled = preferences.hapticEnabled,
+                            onPlayHaptic = viewModel::playHaptic,
                             onSetCameraVisionMode = viewModel::setCameraVisionMode,
                             onSetSeverityLevel = viewModel::setSeverityLevel,
                             onSetVisionProfile = viewModel::setVisionProfile,
@@ -215,6 +218,11 @@ class MainActivity : ComponentActivity() {
                             onSetSpeechRate = viewModel::setSpeechRate,
                             onSetFontScale = viewModel::setFontScale,
                             onSetConfusionAlertEnabled = viewModel::setConfusionAlertEnabled,
+                            onSetHapticEnabled = viewModel::setHapticEnabled,
+                            updateState = updateState,
+                            onCheckLatestUpdate = { repo -> viewModel.checkLatestAppUpdate(repo) },
+                            onSaveGithubRepo = viewModel::setGithubRepo,
+                            onDismissUpdateDialog = viewModel::dismissUpdatePromptDialog,
                             onOpenColorAlertSettings = {
                                 navController.navigate(AppRoutes.COLOR_ALERT)
                             },

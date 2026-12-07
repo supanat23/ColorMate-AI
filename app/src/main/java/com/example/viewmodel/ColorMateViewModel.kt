@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.ai.ColorAnalysisService
 import com.example.ai.GeminiColorAnalyzer
 import com.example.color.ColorAddAssetRepository
@@ -20,11 +21,18 @@ import com.example.color.OfficialSymbolAssetStatus
 import com.example.color.PixelColorAnalyzer
 import com.example.data.UserPreferences
 import com.example.data.UserPreferencesRepository
+import com.example.haptic.AndroidHapticFeedbackPlayer
+import com.example.haptic.HapticFeedbackPlayer
+import com.example.haptic.ScanHapticPattern
 import com.example.model.CameraVisionMode
 import com.example.model.ColorAddMapping
 import com.example.model.ColorAnalysisResult
 import com.example.model.ColorVisionProfile
 import com.example.model.PixelSampleResult
+import com.example.update.GitHubReleaseChecker
+import com.example.update.GitHubReleaseInfo
+import com.example.update.ReleaseCheckOutcome
+import com.example.update.ReleaseLookupService
 import com.example.voice.ThaiVoiceAssistant
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -74,12 +82,25 @@ sealed interface ResultUiState {
     ) : ResultUiState
 }
 
+sealed interface UpdateCheckUiState {
+    data object Idle : UpdateCheckUiState
+    data object Checking : UpdateCheckUiState
+    data class UpToDate(val release: GitHubReleaseInfo) : UpdateCheckUiState
+    data class UpdateAvailable(
+        val release: GitHubReleaseInfo,
+        val showPromptDialog: Boolean = true
+    ) : UpdateCheckUiState
+    data class Error(val messageTh: String) : UpdateCheckUiState
+}
+
 class ColorMateViewModel(
     private val appContext: Context,
     private val colorAnalysisService: ColorAnalysisService,
     private val preferencesRepository: UserPreferencesRepository,
     private val voiceAssistant: ThaiVoiceAssistant,
-    private val assetRepository: ColorAddAssetRepository
+    private val assetRepository: ColorAddAssetRepository,
+    private val hapticPlayer: HapticFeedbackPlayer = AndroidHapticFeedbackPlayer(appContext),
+    private val releaseLookupService: ReleaseLookupService = GitHubReleaseChecker()
 ) : ViewModel() {
 
     val preferences: StateFlow<UserPreferences> = preferencesRepository.preferencesFlow
@@ -94,6 +115,9 @@ class ColorMateViewModel(
 
     private val _resultState = MutableStateFlow<ResultUiState>(ResultUiState.Empty)
     val resultState: StateFlow<ResultUiState> = _resultState.asStateFlow()
+
+    private val _updateState = MutableStateFlow<UpdateCheckUiState>(UpdateCheckUiState.Idle)
+    val updateState: StateFlow<UpdateCheckUiState> = _updateState.asStateFlow()
 
     val isSpeaking: StateFlow<Boolean> = voiceAssistant.isSpeaking
     val isThaiTtsAvailable: StateFlow<Boolean> = voiceAssistant.isThaiAvailable
@@ -119,6 +143,7 @@ class ColorMateViewModel(
             val sample = withContext(Dispatchers.Default) {
                 PixelColorAnalyzer.analyzeBitmapRegion(prepared, clampedX, clampedY)
             }
+            playHaptic(ScanHapticPattern.PHOTO_CAPTURED)
             _scanState.value = ScanUiState.PreviewCaptured(
                 bitmap = prepared,
                 normX = clampedX,
@@ -135,6 +160,7 @@ class ColorMateViewModel(
                     decodeBitmapFromUri(uri)
                 }
                 if (decoded == null) {
+                    playHaptic(ScanHapticPattern.ERROR_ALERT)
                     _scanState.value = ScanUiState.Error(
                         messageTh = "ไม่สามารถอ่านไฟล์รูปภาพที่เลือกได้ กรุณาลองเลือกรูปภาพอื่น"
                     )
@@ -145,6 +171,7 @@ class ColorMateViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load selected gallery image", e)
+                playHaptic(ScanHapticPattern.ERROR_ALERT)
                 _scanState.value = ScanUiState.Error(
                     messageTh = "เกิดข้อผิดพลาดในการเปิดรูปภาพ: ${e.localizedMessage ?: "ไม่ทราบสาเหตุ"}"
                 )
@@ -179,6 +206,9 @@ class ColorMateViewModel(
             normalizedY = clampedY,
             distinctColors = preview.pixelSample.imageDistinctColors
         )
+        if (updatedSample.estimatedFamily != preview.pixelSample.estimatedFamily) {
+            playHaptic(ScanHapticPattern.TARGET_TICK)
+        }
         _scanState.value = preview.copy(
             normX = clampedX,
             normY = clampedY,
@@ -300,6 +330,13 @@ class ColorMateViewModel(
             result = result
         )
         _scanState.value = ScanUiState.PreviewCaptured(bitmap, normX, normY, pixelSample)
+        playHaptic(
+            if (result.confusionWarning != null || result.isLowConfidence) {
+                ScanHapticPattern.COLOR_WARNING_DETECTED
+            } else {
+                ScanHapticPattern.COLOR_DETECTED
+            }
+        )
         if (currentPrefs.voiceEnabled && currentPrefs.autoSpeakResult) {
             speakAnalysisResult(result, currentPrefs.speechRate)
         }
@@ -380,6 +417,14 @@ class ColorMateViewModel(
         viewModelScope.launch { preferencesRepository.setAutoSpeakResult(enabled) }
     }
 
+    fun setHapticEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setHapticEnabled(enabled) }
+    }
+
+    fun playHaptic(pattern: ScanHapticPattern) {
+        hapticPlayer.play(pattern, preferences.value.hapticEnabled)
+    }
+
     fun setSpeechRate(rate: Float) {
         viewModelScope.launch { preferencesRepository.setSpeechRate(rate) }
     }
@@ -402,6 +447,49 @@ class ColorMateViewModel(
 
     fun recordQuizResult(score: Int) {
         viewModelScope.launch { preferencesRepository.recordQuizResult(score) }
+    }
+
+    fun setGithubRepo(repoInput: String) {
+        val normalized = GitHubReleaseChecker.normalizeRepoSlug(repoInput) ?: repoInput.trim()
+        viewModelScope.launch { preferencesRepository.setGithubRepo(normalized) }
+        if (_updateState.value is UpdateCheckUiState.Error) {
+            _updateState.value = UpdateCheckUiState.Idle
+        }
+    }
+
+    fun checkLatestAppUpdate(repoOverride: String? = null) {
+        val targetRepo = (repoOverride ?: preferences.value.githubRepo).trim()
+        val normalized = GitHubReleaseChecker.normalizeRepoSlug(targetRepo)
+        if (normalized == null) {
+            _updateState.value = UpdateCheckUiState.Error(
+                "กรุณาระบุชื่อ GitHub Repository เช่น username/colormate-ai หรือวางลิงก์ GitHub ของคุณ"
+            )
+            return
+        }
+        if (normalized != preferences.value.githubRepo) {
+            viewModelScope.launch { preferencesRepository.setGithubRepo(normalized) }
+        }
+        _updateState.value = UpdateCheckUiState.Checking
+        viewModelScope.launch {
+            val outcome = releaseLookupService.checkLatestRelease(
+                repoInput = normalized,
+                currentVersionName = BuildConfig.VERSION_NAME,
+                currentCommitSha = BuildConfig.BUILD_COMMIT_SHA
+            )
+            _updateState.value = when (outcome) {
+                is ReleaseCheckOutcome.UpdateAvailable ->
+                    UpdateCheckUiState.UpdateAvailable(release = outcome.release, showPromptDialog = true)
+                is ReleaseCheckOutcome.UpToDate ->
+                    UpdateCheckUiState.UpToDate(release = outcome.release)
+                is ReleaseCheckOutcome.Error ->
+                    UpdateCheckUiState.Error(messageTh = outcome.messageTh)
+            }
+        }
+    }
+
+    fun dismissUpdatePromptDialog() {
+        val current = _updateState.value as? UpdateCheckUiState.UpdateAvailable ?: return
+        _updateState.value = current.copy(showPromptDialog = false)
     }
 
     override fun onCleared() {

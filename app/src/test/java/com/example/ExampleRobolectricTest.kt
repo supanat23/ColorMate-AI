@@ -20,6 +20,9 @@ import com.example.color.OfficialSymbolAssetStatus
 import com.example.color.PixelColorAnalyzer
 import com.example.data.UserPreferences
 import com.example.data.UserPreferencesRepository
+import com.example.haptic.AndroidHapticFeedbackPlayer
+import com.example.haptic.HapticFeedbackPlayer
+import com.example.haptic.ScanHapticPattern
 import com.example.model.CameraVisionMode
 import com.example.model.ColorAnalysisResult
 import com.example.model.ColorFamily
@@ -31,18 +34,27 @@ import com.example.ui.screens.ColorLearningScreen
 import com.example.ui.screens.ColorResultScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ScanColorScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.VisionSetupScreen
 import com.example.ui.theme.ColorMateTheme
+import com.example.update.GitHubReleaseChecker
+import com.example.update.GitHubReleaseInfo
+import com.example.update.ReleaseCheckOutcome
+import com.example.update.ReleaseLookupService
 import com.example.viewmodel.ColorMateViewModel
 import com.example.viewmodel.ResultUiState
 import com.example.viewmodel.ScanUiState
+import com.example.viewmodel.UpdateCheckUiState
 import com.example.voice.ThaiVoiceAssistant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -534,5 +546,252 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("preview_reset_center_button").performScrollTo().performClick()
         assertEquals(0.5f, lastTapped!!.first, 0.001f)
         assertEquals(0.5f, lastTapped!!.second, 0.001f)
+    }
+
+    @Test
+    fun `welcome screen remains displayed until user explicitly taps start button`() {
+        var navigated = false
+
+        composeTestRule.setContent {
+            ColorMateTheme(visionProfile = ColorVisionProfile.ACHROMATOPSIA, darkTheme = true) {
+                SplashScreen(onNavigateToHome = { navigated = true })
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(3_000L)
+        composeTestRule.waitForIdle()
+
+        assertFalse("Welcome screen must not auto-navigate before button tap", navigated)
+        composeTestRule.onNodeWithText("ColorMate AI").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("splash_continue_button").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("splash_continue_button").performClick()
+        assertTrue("Welcome screen should navigate when user taps start button", navigated)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `haptic feedback patterns are distinct and fire for photo capture, crosshair shift, and color detection`() {
+        // Verify distinct waveform specs exist for key accessibility events
+        val captureSpec = AndroidHapticFeedbackPlayer.specFor(ScanHapticPattern.PHOTO_CAPTURED)
+        val detectedSpec = AndroidHapticFeedbackPlayer.specFor(ScanHapticPattern.COLOR_DETECTED)
+        val warningSpec = AndroidHapticFeedbackPlayer.specFor(ScanHapticPattern.COLOR_WARNING_DETECTED)
+        assertTrue(captureSpec.timings.size == 4)
+        assertTrue(detectedSpec.timings.size == 6)
+        assertTrue(warningSpec.amplitudes.contentEquals(intArrayOf(0, 240, 0, 240)))
+
+        val recordedPatterns = mutableListOf<Pair<ScanHapticPattern, Boolean>>()
+        val fakePlayer = object : HapticFeedbackPlayer {
+            override fun play(pattern: ScanHapticPattern, enabled: Boolean) {
+                recordedPatterns.add(pattern to enabled)
+            }
+        }
+
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+        try {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val viewModel = ColorMateViewModel(
+                appContext = context,
+                colorAnalysisService = object : ColorAnalysisService {
+                    override suspend fun analyzeColor(
+                        bitmap: Bitmap,
+                        normalizedX: Float,
+                        normalizedY: Float,
+                        pixelSample: PixelSampleResult,
+                        visionProfile: ColorVisionProfile,
+                        confusionAlertEnabled: Boolean
+                    ): ColorAnalysisResult = PixelColorAnalyzer.buildLocalColorAnalysisResult(
+                        pixelSample = pixelSample,
+                        visionProfile = visionProfile,
+                        confusionAlertEnabled = confusionAlertEnabled
+                    )
+                },
+                preferencesRepository = UserPreferencesRepository(context),
+                voiceAssistant = ThaiVoiceAssistant(context),
+                assetRepository = ColorAddAssetRepository(context),
+                hapticPlayer = fakePlayer
+            )
+
+            // Left = Pure Blue, Right = Pure Yellow
+            val splitBmp = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
+            val blue = Color.rgb(37, 99, 235)
+            val yellow = Color.rgb(250, 204, 21)
+            for (y in 0 until 80) {
+                for (x in 0 until 80) {
+                    splitBmp.setPixel(x, y, if (x < 40) blue else yellow)
+                }
+            }
+
+            // 1. Photo capture triggers PHOTO_CAPTURED
+            viewModel.onBitmapCaptured(splitBmp, 0.25f, 0.5f)
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (viewModel.scanState.value !is ScanUiState.PreviewCaptured && System.currentTimeMillis() < deadline) {
+                Thread.sleep(15)
+            }
+            assertTrue(recordedPatterns.any { it.first == ScanHapticPattern.PHOTO_CAPTURED && it.second })
+
+            // 2. Moving crosshair into another color family triggers TARGET_TICK
+            viewModel.onTapSamplePoint(0.75f, 0.5f)
+            assertTrue(recordedPatterns.any { it.first == ScanHapticPattern.TARGET_TICK && it.second })
+
+            // 3. Completing color detection triggers COLOR_DETECTED or COLOR_WARNING_DETECTED
+            var navigated = false
+            viewModel.analyzeCurrentSelection { navigated = true }
+            val navDeadline = System.currentTimeMillis() + 3_000L
+            while (!navigated && System.currentTimeMillis() < navDeadline) {
+                Thread.sleep(15)
+            }
+            assertTrue(navigated)
+            assertTrue(
+                recordedPatterns.any {
+                    (it.first == ScanHapticPattern.COLOR_DETECTED || it.first == ScanHapticPattern.COLOR_WARNING_DETECTED) &&
+                        it.second
+                }
+            )
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `scan color screen dispatches haptic patterns on target lock and center reset`() {
+        val sampleBmp = Bitmap.createBitmap(60, 60, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(22, 163, 74))
+        }
+        val sample = PixelColorAnalyzer.analyzeBitmapRegion(sampleBmp, 0.3f, 0.3f)
+        val emittedHaptics = mutableListOf<ScanHapticPattern>()
+
+        composeTestRule.setContent {
+            ColorMateTheme {
+                ScanColorScreen(
+                    scanState = ScanUiState.PreviewCaptured(
+                        bitmap = sampleBmp,
+                        normX = 0.3f,
+                        normY = 0.3f,
+                        pixelSample = sample
+                    ),
+                    visionProfile = ColorVisionProfile.NONE,
+                    cameraVisionMode = CameraVisionMode.ORIGINAL,
+                    severityLevel = 0.8f,
+                    hapticEnabled = true,
+                    onPlayHaptic = { emittedHaptics.add(it) },
+                    onSetCameraVisionMode = {},
+                    onSetSeverityLevel = {},
+                    onSetVisionProfile = {},
+                    onBitmapCaptured = { _, _, _ -> },
+                    onImagePicked = {},
+                    onTapSamplePoint = { _, _ -> },
+                    onAnalyzeClicked = {},
+                    onResetToCamera = {},
+                    onBack = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("preview_reset_center_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("preview_lock_target_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("preview_lock_target_button").performScrollTo().performClick()
+
+        assertEquals(
+            listOf(
+                ScanHapticPattern.TARGET_TICK,
+                ScanHapticPattern.FREEZE_LOCKED,
+                ScanHapticPattern.FREEZE_UNLOCKED
+            ),
+            emittedHaptics
+        )
+    }
+
+    @Test
+    fun `github release checker normalizes repo urls and parses apk asset and version comparison`() {
+        assertEquals(
+            "alice/colormate-ai",
+            GitHubReleaseChecker.normalizeRepoSlug("https://github.com/alice/colormate-ai/releases")
+        )
+        assertEquals(
+            "alice/colormate-ai",
+            GitHubReleaseChecker.normalizeRepoSlug("alice/colormate-ai")
+        )
+        assertEquals(null, GitHubReleaseChecker.normalizeRepoSlug("invalid-slug"))
+
+        val releaseJson = JSONObject(
+            """
+            {
+              "tag_name": "latest",
+              "name": "ColorMate AI Latest APK",
+              "body": "Automatic APK build from commit abc1234def5678",
+              "html_url": "https://github.com/alice/colormate-ai/releases/tag/latest",
+              "target_commitish": "abc1234def5678",
+              "published_at": "2026-12-07T02:00:00Z",
+              "assets": [
+                {
+                  "name": "ColorMate-AI-debug.apk",
+                  "browser_download_url": "https://github.com/alice/colormate-ai/releases/download/latest/ColorMate-AI-debug.apk"
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+        val parsed = GitHubReleaseChecker.parseReleaseJson(releaseJson)
+        assertEquals(
+            "https://github.com/alice/colormate-ai/releases/download/latest/ColorMate-AI-debug.apk",
+            parsed.preferredOpenUrl
+        )
+        assertEquals("abc1234def5678", parsed.commitSha)
+        assertTrue(GitHubReleaseChecker.isReleaseNewer(parsed, "1.0", "9999999"))
+        assertFalse(GitHubReleaseChecker.isReleaseNewer(parsed, "1.0", "abc1234def5678"))
+    }
+
+    @Test
+    fun `settings screen shows check update button and prompts user to update when newer release found`() {
+        val sampleRelease = GitHubReleaseInfo(
+            tagName = "latest",
+            title = "ColorMate AI Latest APK",
+            notes = "Automatic APK build from commit fedcba98",
+            releasePageUrl = "https://github.com/alice/colormate-ai/releases/tag/latest",
+            apkDownloadUrl = "https://github.com/alice/colormate-ai/releases/download/latest/ColorMate-AI-debug.apk",
+            commitSha = "fedcba98",
+            publishedAt = "2026-12-07T03:00:00Z"
+        )
+        var checkedRepo: String? = null
+        var dismissed = false
+
+        composeTestRule.setContent {
+            ColorMateTheme {
+                SettingsScreen(
+                    preferences = UserPreferences(githubRepo = "alice/colormate-ai"),
+                    installedOfficialSymbolsCount = 0,
+                    ttsStatusNote = null,
+                    onSetVoiceEnabled = {},
+                    onSetAutoSpeakResult = {},
+                    onSetSpeechRate = {},
+                    onSetFontScale = {},
+                    onSetConfusionAlertEnabled = {},
+                    updateState = UpdateCheckUiState.UpdateAvailable(
+                        release = sampleRelease,
+                        showPromptDialog = true
+                    ),
+                    onCheckLatestUpdate = { checkedRepo = it },
+                    onSaveGithubRepo = {},
+                    onDismissUpdateDialog = { dismissed = true },
+                    onOpenColorAlertSettings = {},
+                    onTestThaiVoice = {},
+                    onBack = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Confirmation prompt dialog asks whether user wants to update now
+        composeTestRule.onNodeWithTag("update_confirm_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("update_dismiss_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("update_dismiss_button").performClick()
+        assertTrue(dismissed)
+
+        // Check update button triggers lookup with configured repo
+        composeTestRule.onNodeWithTag("settings_check_update_button").performScrollTo().performClick()
+        assertEquals("alice/colormate-ai", checkedRepo)
+        composeTestRule.onNodeWithTag("inline_update_now_button").performScrollTo().assertIsDisplayed()
     }
 }

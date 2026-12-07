@@ -125,6 +125,8 @@ import com.example.color.ColorAddCatalog
 import com.example.color.ColorBlindnessSimulator
 import com.example.color.DaltonizationEngine
 import com.example.color.PixelColorAnalyzer
+import com.example.haptic.AndroidHapticFeedbackPlayer
+import com.example.haptic.ScanHapticPattern
 import com.example.model.CameraVisionMode
 import com.example.model.ColorVisionProfile
 import com.example.model.LightingCondition
@@ -151,6 +153,8 @@ fun ScanColorScreen(
     visionProfile: ColorVisionProfile,
     cameraVisionMode: CameraVisionMode,
     severityLevel: Float,
+    hapticEnabled: Boolean = true,
+    onPlayHaptic: ((ScanHapticPattern) -> Unit)? = null,
     onSetCameraVisionMode: (CameraVisionMode) -> Unit,
     onSetSeverityLevel: (Float) -> Unit,
     onSetVisionProfile: (ColorVisionProfile) -> Unit,
@@ -163,6 +167,14 @@ fun ScanColorScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val fallbackHapticPlayer = remember(context) { AndroidHapticFeedbackPlayer(context) }
+    val triggerHaptic: (ScanHapticPattern) -> Unit = { pattern ->
+        if (onPlayHaptic != null) {
+            onPlayHaptic(pattern)
+        } else {
+            fallbackHapticPlayer.play(pattern, hapticEnabled)
+        }
+    }
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -248,6 +260,7 @@ fun ScanColorScreen(
                         onSetCameraVisionMode = onSetCameraVisionMode,
                         onSetSeverityLevel = onSetSeverityLevel,
                         onSetVisionProfile = onSetVisionProfile,
+                        onPlayHaptic = triggerHaptic,
                         onRequestCameraPermission = {
                             permissionLauncher.launch(Manifest.permission.CAMERA)
                         },
@@ -269,6 +282,7 @@ fun ScanColorScreen(
                         onSetCameraVisionMode = onSetCameraVisionMode,
                         onSetSeverityLevel = onSetSeverityLevel,
                         onSetVisionProfile = onSetVisionProfile,
+                        onPlayHaptic = triggerHaptic,
                         isAnalyzing = false,
                         errorMessageTh = null,
                         onTapPoint = onTapSamplePoint,
@@ -290,6 +304,7 @@ fun ScanColorScreen(
                         onSetCameraVisionMode = {},
                         onSetSeverityLevel = {},
                         onSetVisionProfile = {},
+                        onPlayHaptic = {},
                         isAnalyzing = true,
                         errorMessageTh = null,
                         onTapPoint = { _, _ -> },
@@ -312,6 +327,7 @@ fun ScanColorScreen(
                             onSetCameraVisionMode = onSetCameraVisionMode,
                             onSetSeverityLevel = onSetSeverityLevel,
                             onSetVisionProfile = onSetVisionProfile,
+                            onPlayHaptic = triggerHaptic,
                             isAnalyzing = false,
                             errorMessageTh = scanState.messageTh,
                             onTapPoint = onTapSamplePoint,
@@ -342,6 +358,7 @@ private fun LiveCameraSection(
     onSetCameraVisionMode: (CameraVisionMode) -> Unit,
     onSetSeverityLevel: (Float) -> Unit,
     onSetVisionProfile: (ColorVisionProfile) -> Unit,
+    onPlayHaptic: (ScanHapticPattern) -> Unit,
     onRequestCameraPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onCaptureBitmap: (Bitmap, Float, Float) -> Unit,
@@ -428,9 +445,15 @@ private fun LiveCameraSection(
             visionProfile = visionProfile,
             cameraVisionMode = cameraVisionMode,
             severityLevel = severityLevel,
-            onSelectMode = onSetCameraVisionMode,
+            onSelectMode = { mode ->
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onSetCameraVisionMode(mode)
+            },
             onChangeSeverity = onSetSeverityLevel,
-            onSelectProfile = onSetVisionProfile
+            onSelectProfile = { profile ->
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onSetVisionProfile(profile)
+            }
         )
 
         Card(
@@ -449,14 +472,19 @@ private fun LiveCameraSection(
                 }
             }
 
-            fun updateFrozenPoint(offset: Offset) {
+            fun updateFrozenPoint(offset: Offset, isDiscreteTap: Boolean) {
                 val bmp = frozenRawBitmap ?: return
                 if (viewfinderSize.width > 0 && viewfinderSize.height > 0) {
                     val nx = (offset.x / viewfinderSize.width.toFloat()).coerceIn(0.01f, 0.99f)
                     val ny = (offset.y / viewfinderSize.height.toFloat()).coerceIn(0.01f, 0.99f)
+                    val previousFamily = frozenSample?.estimatedFamily
+                    val nextSample = PixelColorAnalyzer.analyzeCenterPatchQuick(bmp, nx, ny)
                     frozenNormX = nx
                     frozenNormY = ny
-                    frozenSample = PixelColorAnalyzer.analyzeCenterPatchQuick(bmp, nx, ny)
+                    frozenSample = nextSample
+                    if (isDiscreteTap || (previousFamily != null && nextSample.estimatedFamily != previousFamily)) {
+                        onPlayHaptic(ScanHapticPattern.TARGET_TICK)
+                    }
                 }
             }
 
@@ -468,8 +496,9 @@ private fun LiveCameraSection(
                         if (!hasCameraPermission) return@pointerInput
                         detectTapGestures { offset ->
                             if (isFrozen && frozenRawBitmap != null) {
-                                updateFrozenPoint(offset)
+                                updateFrozenPoint(offset, isDiscreteTap = true)
                             } else if (!isFrozen && viewfinderSize.width > 0 && viewfinderSize.height > 0) {
+                                onPlayHaptic(ScanHapticPattern.TARGET_TICK)
                                 focusRingCenter = offset
                                 boundCamera?.let { cam ->
                                     try {
@@ -492,10 +521,10 @@ private fun LiveCameraSection(
                     .pointerInput(isFrozen, frozenRawBitmap) {
                         if (isFrozen && frozenRawBitmap != null) {
                             detectDragGestures(
-                                onDragStart = { startOffset -> updateFrozenPoint(startOffset) },
+                                onDragStart = { startOffset -> updateFrozenPoint(startOffset, isDiscreteTap = true) },
                                 onDrag = { change, _ ->
                                     change.consume()
-                                    updateFrozenPoint(change.position)
+                                    updateFrozenPoint(change.position, isDiscreteTap = false)
                                 }
                             )
                         }
@@ -770,6 +799,7 @@ private fun LiveCameraSection(
                             ) {
                                 IconButton(
                                     onClick = {
+                                        onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
                                         isFlashlightOn = false
                                         useFrontCamera = !useFrontCamera
                                     },
@@ -905,7 +935,10 @@ private fun LiveCameraSection(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             OutlinedButton(
-                onClick = { isFlashlightOn = !isFlashlightOn },
+                onClick = {
+                    onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                    isFlashlightOn = !isFlashlightOn
+                },
                 enabled = hasCameraPermission && cameraErrorMessage == null && hasFlashUnit,
                 shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -954,6 +987,7 @@ private fun LiveCameraSection(
                         frozenSample = null
                         frozenNormX = 0.5f
                         frozenNormY = 0.5f
+                        onPlayHaptic(ScanHapticPattern.FREEZE_UNLOCKED)
                     } else {
                         val raw = latestRawFrame
                         if (raw != null) {
@@ -962,6 +996,7 @@ private fun LiveCameraSection(
                             frozenNormY = 0.5f
                             frozenSample = PixelColorAnalyzer.analyzeCenterPatchQuick(raw, 0.5f, 0.5f)
                             isFrozen = true
+                            onPlayHaptic(ScanHapticPattern.FREEZE_LOCKED)
                         } else {
                             val capture = imageCapture
                             if (capture != null && !isTakingPhoto) {
@@ -985,17 +1020,24 @@ private fun LiveCameraSection(
                                                     frozenSample = sample
                                                     isFrozen = true
                                                     isTakingPhoto = false
+                                                    onPlayHaptic(ScanHapticPattern.FREEZE_LOCKED)
                                                 }
                                             } catch (e: Exception) {
                                                 Log.e(TAG, "Freeze capture failed", e)
-                                                mainExecutor.execute { isTakingPhoto = false }
+                                                mainExecutor.execute {
+                                                    isTakingPhoto = false
+                                                    onPlayHaptic(ScanHapticPattern.ERROR_ALERT)
+                                                }
                                             } finally {
                                                 image.close()
                                             }
                                         }
 
                                         override fun onError(exception: ImageCaptureException) {
-                                            mainExecutor.execute { isTakingPhoto = false }
+                                            mainExecutor.execute {
+                                                isTakingPhoto = false
+                                                onPlayHaptic(ScanHapticPattern.ERROR_ALERT)
+                                            }
                                         }
                                     }
                                 )
@@ -1046,7 +1088,10 @@ private fun LiveCameraSection(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedButton(
-                onClick = onOpenGallery,
+                onClick = {
+                    onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                    onOpenGallery()
+                },
                 shape = MaterialTheme.shapes.large,
                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
                 modifier = Modifier
@@ -1067,6 +1112,7 @@ private fun LiveCameraSection(
 
             Button(
                 onClick = {
+                    onPlayHaptic(ScanHapticPattern.SHUTTER_PRESS)
                     val frozen = frozenRawBitmap
                     if (isFrozen && frozen != null) {
                         isFlashlightOn = false
@@ -1101,6 +1147,7 @@ private fun LiveCameraSection(
                                                 isFlashlightOn = false
                                                 onCaptureBitmap(fallback, 0.5f, 0.5f)
                                             } else {
+                                                onPlayHaptic(ScanHapticPattern.ERROR_ALERT)
                                                 cameraErrorMessage = "ไม่สามารถประมวลผลภาพที่ถ่ายได้ กรุณาลองใหม่"
                                             }
                                         }
@@ -1118,6 +1165,7 @@ private fun LiveCameraSection(
                                             isFlashlightOn = false
                                             onCaptureBitmap(fallback, 0.5f, 0.5f)
                                         } else {
+                                            onPlayHaptic(ScanHapticPattern.ERROR_ALERT)
                                             cameraErrorMessage = "ถ่ายภาพไม่สำเร็จ: ${exception.localizedMessage ?: "ลองใหม่อีกครั้ง"}"
                                         }
                                     }
@@ -1206,6 +1254,7 @@ private fun PreviewTargetSection(
     onSetCameraVisionMode: (CameraVisionMode) -> Unit,
     onSetSeverityLevel: (Float) -> Unit,
     onSetVisionProfile: (ColorVisionProfile) -> Unit,
+    onPlayHaptic: (ScanHapticPattern) -> Unit,
     isAnalyzing: Boolean,
     errorMessageTh: String?,
     onTapPoint: (Float, Float) -> Unit,
@@ -1236,9 +1285,15 @@ private fun PreviewTargetSection(
             visionProfile = visionProfile,
             cameraVisionMode = cameraVisionMode,
             severityLevel = severityLevel,
-            onSelectMode = onSetCameraVisionMode,
+            onSelectMode = { mode ->
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onSetCameraVisionMode(mode)
+            },
             onChangeSeverity = onSetSeverityLevel,
-            onSelectProfile = onSetVisionProfile
+            onSelectProfile = { profile ->
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onSetVisionProfile(profile)
+            }
         )
 
         Surface(
@@ -1392,7 +1447,10 @@ private fun PreviewTargetSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
-                        onClick = { onTapPoint(0.5f, 0.5f) },
+                        onClick = {
+                            onPlayHaptic(ScanHapticPattern.TARGET_TICK)
+                            onTapPoint(0.5f, 0.5f)
+                        },
                         enabled = !isAnalyzing && !isTargetLocked,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -1413,7 +1471,17 @@ private fun PreviewTargetSection(
                     }
 
                     OutlinedButton(
-                        onClick = { isTargetLocked = !isTargetLocked },
+                        onClick = {
+                            val nextLocked = !isTargetLocked
+                            isTargetLocked = nextLocked
+                            onPlayHaptic(
+                                if (nextLocked) {
+                                    ScanHapticPattern.FREEZE_LOCKED
+                                } else {
+                                    ScanHapticPattern.FREEZE_UNLOCKED
+                                }
+                            )
+                        },
                         enabled = !isAnalyzing,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -1509,7 +1577,10 @@ private fun PreviewTargetSection(
         }
 
         Button(
-            onClick = onAnalyzeClicked,
+            onClick = {
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onAnalyzeClicked()
+            },
             enabled = !isAnalyzing,
             shape = MaterialTheme.shapes.large,
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
