@@ -25,17 +25,17 @@ import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +60,8 @@ import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Image
@@ -111,6 +113,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1226,8 +1229,8 @@ private fun PreviewTargetSection(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         VisionFilterControlCard(
             visionProfile = visionProfile,
@@ -1245,29 +1248,32 @@ private fun PreviewTargetSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
                     imageVector = if (isTargetLocked) Icons.Rounded.Lock else Icons.Rounded.TouchApp,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = when {
                         isTargetLocked ->
-                            "ล็อกจุดวัดสีอยู่ — กดปลดล็อกจุดด้านล่างหากต้องการแตะหรือลากเปลี่ยนตำแหน่ง"
+                            "ล็อกจุดอยู่ — กดปลดล็อกจุดด้านล่างเพื่อเลื่อนตำแหน่ง"
                         cameraVisionMode == CameraVisionMode.ORIGINAL ->
-                            "แตะหรือลากเป้า Crosshair บนภาพเพื่อเลือกจุดที่ต้องการตรวจสี (มีแว่นขยายขณะลาก)"
+                            "แตะหรือลากเป้า Crosshair บนภาพเพื่อเลือกจุดตรวจสี"
                         cameraVisionMode == CameraVisionMode.DALTONIZE ->
-                            "แตะหรือลากบนภาพเพื่อวัดสีจริงจากต้นฉบับ (ตัวกรองช่วยแยกสีให้ตาคุณเห็นชัดขึ้น)"
+                            "แตะหรือลากบนภาพเพื่อวัดสีจริง (เปิดช่วยแยกสีอยู่)"
                         else ->
-                            "กำลังจำลองมุมมองตาบอดสีบนภาพ — ค่าสีและ ColorADD ยังคงวัดจากพิกเซลจริง"
+                            "จำลองตาบอดสีบนภาพ — ค่าสีวัดจากพิกเซลจริง"
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1558,7 +1564,6 @@ private fun PreviewTargetSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VisionFilterControlCard(
     visionProfile: ColorVisionProfile,
@@ -1569,12 +1574,11 @@ fun VisionFilterControlCard(
     onSelectProfile: (ColorVisionProfile) -> Unit
 ) {
     val pct = (severityLevel * 100f).roundToInt()
-    val severityDescriptor = when {
-        pct <= 35 -> "ระดับน้อย (อ่อนโยน)"
-        pct <= 70 -> "ระดับปานกลาง"
-        else -> "ระดับมาก (เข้มข้น)"
-    }
     val isFilterActive = cameraVisionMode != CameraVisionMode.ORIGINAL
+    var showProfilePicker by remember { mutableStateOf(false) }
+
+    val effectiveExpanded = isFilterActive &&
+        (showProfilePicker || (cameraVisionMode == CameraVisionMode.SIMULATE && visionProfile == ColorVisionProfile.NONE))
 
     Card(
         shape = MaterialTheme.shapes.large,
@@ -1586,53 +1590,34 @@ fun VisionFilterControlCard(
             }
         ),
         border = BorderStroke(
-            width = 1.5.dp,
+            width = 1.2.dp,
             color = if (isFilterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // Single-line compact mode strip
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.RemoveRedEye,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Column {
-                    Text(
-                        text = "โหมดแสดงผลสีของภาพ",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = when (cameraVisionMode) {
-                            CameraVisionMode.ORIGINAL -> "แสดงสีต้นฉบับจากกล้อง / แกลเลอรี"
-                            CameraVisionMode.DALTONIZE -> "ช่วยปรับสีให้ผู้มีภาวะตาบอดสีแยกสีใกล้เคียงคนปกติ ($pct%)"
-                            CameraVisionMode.SIMULATE -> "จำลองภาพที่ผู้มีภาวะ ${visionProfile.titleEn} มองเห็น ($pct%)"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 CameraVisionMode.entries.forEach { mode ->
                     val modeIcon = when (mode) {
                         CameraVisionMode.ORIGINAL -> Icons.Rounded.Image
                         CameraVisionMode.DALTONIZE -> Icons.Rounded.AutoFixHigh
                         CameraVisionMode.SIMULATE -> Icons.Rounded.RemoveRedEye
+                    }
+                    val shortLabel = when (mode) {
+                        CameraVisionMode.ORIGINAL -> "สีจริง"
+                        CameraVisionMode.DALTONIZE -> "ช่วยแยกสี"
+                        CameraVisionMode.SIMULATE -> "จำลองตาบอดสี"
                     }
                     FilterChip(
                         selected = cameraVisionMode == mode,
@@ -1644,105 +1629,148 @@ fun VisionFilterControlCard(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
-                        label = { Text(mode.labelTh, style = MaterialTheme.typography.labelLarge) },
+                        label = {
+                            Text(
+                                text = shortLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 36.dp)
                             .testTag("vision_mode_${mode.id}")
                     )
                 }
             }
 
             if (isFilterActive) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                // Compact single-line Profile Toggle + Inline Intensity Slider
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val quickProfiles = listOf(
-                        ColorVisionProfile.PROTAN to "Protan",
-                        ColorVisionProfile.DEUTAN to "Deutan",
-                        ColorVisionProfile.TRITAN to "Tritan",
-                        ColorVisionProfile.ACHROMATOPSIA to "ทุกสี (ขาว-ดำ)",
-                        ColorVisionProfile.NONE to "ทั่วไป"
-                    )
-                    quickProfiles.forEach { (prof, label) ->
-                        FilterChip(
-                            selected = visionProfile == prof,
-                            onClick = { onSelectProfile(prof) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (prof == ColorVisionProfile.ACHROMATOPSIA) {
-                                        Icons.Rounded.Contrast
-                                    } else {
-                                        Icons.Rounded.Visibility
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(label, style = MaterialTheme.typography.labelLarge) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onSecondary
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = 40.dp)
-                                .testTag("scan_profile_chip_${prof.id}")
-                        )
-                    }
-                }
-
-                if (cameraVisionMode == CameraVisionMode.SIMULATE && visionProfile == ColorVisionProfile.NONE) {
-                    Text(
-                        text = "เลือก Protan, Deutan, Tritan หรือ ทุกสี (ขาว-ดำ) ด้านบนเพื่อดูการจำลองภาพ",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        onClick = { showProfilePicker = !showProfilePicker },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                        modifier = Modifier.heightIn(min = 36.dp)
                     ) {
                         Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
                             Text(
-                                text = if (cameraVisionMode == CameraVisionMode.SIMULATE) {
-                                    "ระดับความรุนแรงของการจำลอง"
+                                text = if (visionProfile == ColorVisionProfile.ACHROMATOPSIA) {
+                                    "ขาว-ดำ"
                                 } else {
-                                    "ระดับความเข้มสี / ความรุนแรงของอาการ"
+                                    visionProfile.titleEn
                                 },
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Icon(
+                                imageVector = if (effectiveExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = "เลือกชนิดตาบอดสี",
+                                modifier = Modifier.size(16.dp)
                             )
                         }
-                        Text(
-                            text = "$pct% • $severityDescriptor",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
                     }
+
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+
                     Slider(
                         value = severityLevel,
                         onValueChange = onChangeSeverity,
                         valueRange = 0.1f..1.0f,
-                        modifier = Modifier.testTag("severity_compensation_slider")
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(30.dp)
+                            .testTag("severity_compensation_slider")
                     )
+
+                    Text(
+                        text = "$pct%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                AnimatedVisibility(visible = effectiveExpanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val quickProfiles = listOf(
+                                ColorVisionProfile.PROTAN to "Protan",
+                                ColorVisionProfile.DEUTAN to "Deutan",
+                                ColorVisionProfile.TRITAN to "Tritan",
+                                ColorVisionProfile.ACHROMATOPSIA to "ขาว-ดำ",
+                                ColorVisionProfile.NONE to "ทั่วไป"
+                            )
+                            quickProfiles.forEach { (prof, label) ->
+                                FilterChip(
+                                    selected = visionProfile == prof,
+                                    onClick = {
+                                        onSelectProfile(prof)
+                                        showProfilePicker = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (prof == ColorVisionProfile.ACHROMATOPSIA) {
+                                                Icons.Rounded.Contrast
+                                            } else {
+                                                Icons.Rounded.Visibility
+                                            },
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                                        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondary
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 36.dp)
+                                        .testTag("scan_profile_chip_${prof.id}")
+                                )
+                            }
+                        }
+
+                        if (cameraVisionMode == CameraVisionMode.SIMULATE && visionProfile == ColorVisionProfile.NONE) {
+                            Text(
+                                text = "เลือก Protan, Deutan, Tritan หรือ ขาว-ดำ เพื่อดูการจำลอง",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
         }

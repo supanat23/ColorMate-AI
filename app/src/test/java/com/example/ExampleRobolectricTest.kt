@@ -118,12 +118,12 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("home_profile_chip_deutan").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_profile_chip_tritan").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_profile_chip_achromatopsia").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("home_adaptive_hero_banner").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("home_scan_cta").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("menu_scan_color").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("menu_color_learning").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("menu_color_alert").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("menu_settings").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_adaptive_hero_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_scan_cta").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("menu_scan_color").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("menu_color_learning").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("menu_color_alert").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("menu_settings").assertIsDisplayed()
     }
 
     @Test

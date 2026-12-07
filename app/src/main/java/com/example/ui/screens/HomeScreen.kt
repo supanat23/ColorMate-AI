@@ -71,6 +71,9 @@ import com.example.data.UserPreferences
 import com.example.model.ColorVisionProfile
 import com.example.ui.theme.LocalAdaptiveColors
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.text.style.TextOverflow
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
@@ -99,10 +102,10 @@ fun HomeScreen(
                 .widthIn(max = 640.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Header
+            // Compact Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -111,14 +114,16 @@ fun HomeScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "ColorMate AI",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "ยินดีต้อนรับสู่ผู้ช่วยระบุสีและ ColorADD",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "ผู้ช่วยระบุสีและสัญลักษณ์ ColorADD",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Surface(
@@ -153,45 +158,60 @@ fun HomeScreen(
                 }
             }
 
-            // Quick Vision Profile Selector (dynamically adapts entire app color palette!)
+            // Compact Quick Vision Profile Selector (fits cleanly on single screen)
             Card(
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Visibility,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "เลือกชนิดการมองเห็นสีของคุณ (ปรับสีแอปให้อัตโนมัติ)",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "โปรไฟล์การมองเห็นสี",
+                            style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
                         )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = preferences.effectiveThemeProfile.titleEn,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
 
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val quickOptions = listOf(
                             ColorVisionProfile.NONE to "ทั่วไป",
-                            ColorVisionProfile.PROTAN to "Protan (แดง-เขียว)",
-                            ColorVisionProfile.DEUTAN to "Deutan (เขียว-แดง)",
-                            ColorVisionProfile.TRITAN to "Tritan (น้ำเงิน-เหลือง)",
-                            ColorVisionProfile.ACHROMATOPSIA to "บอดสีทุกสี (ขาว-ดำ)"
+                            ColorVisionProfile.PROTAN to "Protan (แดง)",
+                            ColorVisionProfile.DEUTAN to "Deutan (เขียว)",
+                            ColorVisionProfile.TRITAN to "Tritan (น้ำเงิน)",
+                            ColorVisionProfile.ACHROMATOPSIA to "ทุกสี (ขาว-ดำ)"
                         )
                         quickOptions.forEach { (profile, shortLabel) ->
                             val selected = preferences.visionProfile == profile
@@ -207,43 +227,47 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = chipIcon,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 },
                                 label = {
                                     Text(
                                         text = shortLabel,
-                                        style = MaterialTheme.typography.labelLarge
+                                        style = MaterialTheme.typography.labelMedium
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
                                 ),
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 38.dp)
                                     .testTag("home_profile_chip_${profile.id}")
                             )
                         }
                     }
 
                     if (preferences.visionProfile == ColorVisionProfile.NONE) {
-                        Text(
-                            text = "เลือกธีมสีแอป (สายตาปกติสามารถทดลองธีมของตาบอดสีชนิดอื่นได้)",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        FlowRow(
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text(
+                                text = "ธีม:",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
                             val themeChoices = listOf(
-                                ColorVisionProfile.NONE to "ธีมมาตรฐาน",
-                                ColorVisionProfile.PROTAN to "ธีม Protan",
-                                ColorVisionProfile.DEUTAN to "ธีม Deutan",
-                                ColorVisionProfile.TRITAN to "ธีม Tritan",
-                                ColorVisionProfile.ACHROMATOPSIA to "ธีมขาว-ดำ"
+                                ColorVisionProfile.NONE to "มาตรฐาน",
+                                ColorVisionProfile.PROTAN to "Protan",
+                                ColorVisionProfile.DEUTAN to "Deutan",
+                                ColorVisionProfile.TRITAN to "Tritan",
+                                ColorVisionProfile.ACHROMATOPSIA to "ขาว-ดำ"
                             )
                             val activeTheme = preferences.effectiveThemeProfile
                             themeChoices.forEach { (themeProf, label) ->
@@ -258,37 +282,34 @@ fun HomeScreen(
                                                 Icons.Rounded.Palette
                                             },
                                             contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     },
-                                    label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+                                    label = { Text(label, style = MaterialTheme.typography.labelMedium) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MaterialTheme.colorScheme.tertiary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onTertiary
+                                        selectedLabelColor = MaterialTheme.colorScheme.onTertiary,
+                                        selectedLeadingIconColor = MaterialTheme.colorScheme.onTertiary
                                     ),
                                     modifier = Modifier
-                                        .heightIn(min = 40.dp)
+                                        .heightIn(min = 36.dp)
                                         .testTag("home_theme_chip_${themeProf.id}")
                                 )
                             }
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Text(
-                            text = adaptiveColors.paletteSummaryTh,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
+                    Text(
+                        text = adaptiveColors.paletteSummaryTh,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
-            // Hero Welcome Card + Large Camera CTA
+            // Streamlined Adaptive Hero Card + Primary Camera CTA
             Card(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -300,24 +321,14 @@ fun HomeScreen(
                         effectiveThemeProfile = preferences.effectiveThemeProfile,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(132.dp)
+                            .height(74.dp)
                             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     )
 
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "สแกนสีรอบตัวคุณได้ทันที",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "ถ่ายภาพหรือเลือกรูปจากแกลเลอรี เพื่ออ่านชื่อสี รหัส HEX สูตร ColorADD หรือเปิดโหมดปรับสีกล้องให้เห็นชัดใกล้เคียงคนปกติ",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         Button(
                             onClick = onOpenScan,
                             shape = MaterialTheme.shapes.large,
@@ -325,26 +336,27 @@ fun HomeScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             ),
-                            contentPadding = PaddingValues(vertical = 16.dp, horizontal = 20.dp),
+                            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 64.dp)
+                                .heightIn(min = 58.dp)
                                 .testTag("home_scan_cta")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CameraAlt,
                                 contentDescription = null,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(26.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(horizontalAlignment = Alignment.Start) {
                                 Text(
                                     text = "ถ่ายภาพ / ตรวจจับสี",
-                                    style = MaterialTheme.typography.titleLarge
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Scan Color & Normal-Vision Camera Filter",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = "กล้อง • แกลเลอรี • ตัวกรองปรับสี & ColorADD",
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
                                 )
                             }
@@ -353,24 +365,18 @@ fun HomeScreen(
                 }
             }
 
-            // 4 Main Menu Grid (uses dynamic adaptive containers!)
-            Text(
-                text = "เมนูหลัก",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 4 Main Menu Grid (compact 2x2 fitting comfortably on a single screen)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     HomeMenuTile(
                         titleTh = "ตรวจจับสี",
                         subtitleEn = "Scan Color",
-                        descriptionTh = "กล้องและปรับสีช่วยมองเห็น",
+                        descriptionTh = "กล้อง & ปรับสีช่วยมองเห็น",
                         icon = Icons.Rounded.Palette,
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -399,10 +405,10 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     HomeMenuTile(
-                        titleTh = "ตั้งค่าการแจ้งเตือน",
+                        titleTh = "แจ้งเตือนสีสับสน",
                         subtitleEn = "Color Alert",
                         descriptionTh = if (preferences.confusionAlertEnabled) "เปิดแจ้งเตือนสีเสี่ยงสับสน" else "ปิดแจ้งเตือนชั่วคราว",
                         icon = Icons.Rounded.NotificationsActive,
@@ -417,7 +423,7 @@ fun HomeScreen(
                     HomeMenuTile(
                         titleTh = "ตั้งค่าแอป",
                         subtitleEn = "Settings",
-                        descriptionTh = "เสียง ตัวอักษร และข้อมูล",
+                        descriptionTh = "เสียง ตัวอักษร & โปรไฟล์",
                         icon = Icons.Rounded.Settings,
                         containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -430,32 +436,33 @@ fun HomeScreen(
                 }
             }
 
-            // Accuracy & Privacy Note
+            // Compact Privacy & Accuracy Note
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "ความแม่นยำและความเป็นส่วนตัว: ค่าสีเป็นการประเมินจากพิกเซลและ AI ซึ่งอาจขึ้นอยู่กับแสงและสมดุลสีขาว ภาพจะถูกส่งวิเคราะห์ออนไลน์เมื่อคุณกดตรวจจับเท่านั้น และไม่ถูกบันทึกถาวร",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "ประเมินสีจากพิกเซลและ AI ตามสภาพแสง • ภาพไม่ถูกบันทึกถาวร",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
@@ -476,47 +483,57 @@ private fun HomeMenuTile(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = modifier.heightIn(min = 144.dp)
+        modifier = modifier.heightIn(min = 96.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                modifier = Modifier.size(44.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = titleTh,
-                        tint = contentColor,
-                        modifier = Modifier.size(24.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = titleTh,
+                            tint = contentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = titleTh,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = contentColor,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitleEn,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = titleTh,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = contentColor,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = subtitleEn,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = contentColor.copy(alpha = 0.85f)
-                )
-                Text(
-                    text = descriptionTh,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = contentColor.copy(alpha = 0.9f)
-                )
-            }
+            Text(
+                text = descriptionTh,
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = 0.9f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

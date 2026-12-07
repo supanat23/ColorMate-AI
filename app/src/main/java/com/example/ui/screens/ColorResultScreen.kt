@@ -228,9 +228,10 @@ fun ColorResultScreen(
                                                 },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
                                                 ),
-                                                modifier = Modifier.heightIn(min = 40.dp)
+                                                modifier = Modifier.heightIn(min = 38.dp)
                                             )
                                         }
                                     }
