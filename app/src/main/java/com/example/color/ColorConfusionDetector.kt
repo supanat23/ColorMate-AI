@@ -74,11 +74,14 @@ object ColorConfusionDetector {
                 val firstChip = uniqueByFamily.getValue(pair.first)
                 val secondChip = uniqueByFamily.getValue(pair.second)
                 val messageTh = buildWarningMessage(profile, firstChip, secondChip)
+                val messageEn = buildWarningMessageEn(profile, firstChip, secondChip)
                 return ColorConfusionWarning(
                     profile = profile,
                     conflictingColors = listOf(firstChip, secondChip),
                     warningMessageTh = messageTh,
-                    disclaimerTh = "หมายเหตุ: เป็นการประเมินเบื้องต้นตามโปรไฟล์ที่เลือกเท่านั้น ความสามารถในการแยกสีจริงแตกต่างกันในแต่ละบุคคล"
+                    disclaimerTh = "หมายเหตุ: เป็นการประเมินเบื้องต้นตามโปรไฟล์ที่เลือกเท่านั้น ความสามารถในการแยกสีจริงแตกต่างกันในแต่ละบุคคล",
+                    warningMessageEn = messageEn,
+                    disclaimerEn = "Note: This is an initial estimate based on your selected profile. Individual color perception varies."
                 )
             }
         }
@@ -93,7 +96,9 @@ object ColorConfusionDetector {
                     profile = profile,
                     conflictingColors = listOf(firstChip, secondChip),
                     warningMessageTh = buildWarningMessage(profile, firstChip, secondChip),
-                    disclaimerTh = "หมายเหตุ: เป็นการประเมินเบื้องต้นตามโปรไฟล์ที่เลือกเท่านั้น ความสามารถในการแยกสีจริงแตกต่างกันในแต่ละบุคคล"
+                    disclaimerTh = "หมายเหตุ: เป็นการประเมินเบื้องต้นตามโปรไฟล์ที่เลือกเท่านั้น ความสามารถในการแยกสีจริงแตกต่างกันในแต่ละบุคคล",
+                    warningMessageEn = buildWarningMessageEn(profile, firstChip, secondChip),
+                    disclaimerEn = "Note: This is an initial estimate based on your selected profile. Individual color perception varies."
                 )
             }
         }
@@ -115,6 +120,25 @@ object ColorConfusionDetector {
         }
     }
 
+    fun isConfusionPairForProfile(
+        first: ColorFamily,
+        second: ColorFamily,
+        profile: ColorVisionProfile
+    ): Boolean {
+        if (first == second) return false
+        if (profile == ColorVisionProfile.ACHROMATOPSIA) {
+            return first !in neutralFamilies && second !in neutralFamilies
+        }
+        val pairs = when (profile) {
+            ColorVisionProfile.PROTAN -> protanConfusionPairs
+            ColorVisionProfile.DEUTAN -> deutanConfusionPairs
+            ColorVisionProfile.TRITAN -> tritanConfusionPairs
+            ColorVisionProfile.NONE -> protanConfusionPairs + deutanConfusionPairs
+            ColorVisionProfile.ACHROMATOPSIA -> achromatopsiaConfusionPairs
+        }
+        return pairs.any { (a, b) -> (a == first && b == second) || (a == second && b == first) }
+    }
+
     private fun buildWarningMessage(
         profile: ColorVisionProfile,
         first: DetectedColorChip,
@@ -133,6 +157,25 @@ object ColorConfusionDetector {
                 "คำเตือนสำหรับโปรไฟล์ ${profile.titleEn}: ตรวจพบ${c1}และ${c2}ในภาพ ซึ่งอาจแยกแยะได้ยากสำหรับผู้มีภาวะตาบอดสีน้ำเงิน–เหลืองบางราย (เป็นการประเมินเบื้องต้นเท่านั้น)"
             ColorVisionProfile.ACHROMATOPSIA ->
                 "คำเตือนสำหรับโปรไฟล์ ${profile.titleEn}: ตรวจพบ${c1}และ${c2}ในภาพ ซึ่งผู้ที่มองไม่เห็นสีเลยอาจเห็นเป็นโทนสีเทาใกล้เคียงกัน แนะนำให้ตรวจสอบสัญลักษณ์ ColorADD (เป็นการประเมินเบื้องต้นเท่านั้น)"
+        }
+    }
+
+    private fun buildWarningMessageEn(
+        profile: ColorVisionProfile,
+        first: DetectedColorChip,
+        second: DetectedColorChip
+    ): String {
+        val c1 = first.family.labelEn
+        val c2 = second.family.labelEn
+        return when (profile) {
+            ColorVisionProfile.NONE ->
+                "Initial alert: $c1 and $c2 appear together in this scene and may be hard to tell apart for some color vision profiles."
+            ColorVisionProfile.PROTAN,
+            ColorVisionProfile.DEUTAN,
+            ColorVisionProfile.TRITAN ->
+                "Alert for ${profile.titleEn}: $c1 and $c2 were both detected and may look similar. Verify with ColorADD symbols."
+            ColorVisionProfile.ACHROMATOPSIA ->
+                "Alert for ${profile.titleEn}: $c1 and $c2 may appear as similar grayscale tones. Check ColorADD symbols to tell them apart."
         }
     }
 }

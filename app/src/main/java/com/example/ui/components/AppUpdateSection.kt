@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.MonoFontFamily
@@ -104,15 +106,17 @@ fun AppUpdateSection(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    FitSingleLineText(
                         text = "อัปเดตแอป (GitHub Releases)",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        minFontSize = 11.5.sp
                     )
-                    Text(
+                    FitSingleLineText(
                         text = "เวอร์ชันปัจจุบัน: $currentVersionText",
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = MonoFontFamily,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        minFontSize = 9.5.sp
                     )
                 }
             }
@@ -146,7 +150,11 @@ fun AppUpdateSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("กำลังเช็กเวอร์ชันล่าสุด...")
+                    FitSingleLineText(
+                        text = "กำลังเช็กเวอร์ชันล่าสุด...",
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 10.5.sp
+                    )
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
@@ -154,7 +162,11 @@ fun AppUpdateSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("เช็กเวอร์ชันล่าสุด")
+                    FitSingleLineText(
+                        text = "เช็กเวอร์ชันล่าสุด",
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 11.sp
+                    )
                 }
             }
 
@@ -189,6 +201,7 @@ fun AppUpdateSection(
                             ) {
                                 Button(
                                     onClick = { openDownloadUrl(release.preferredOpenUrl) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
@@ -200,13 +213,23 @@ fun AppUpdateSection(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("อัปเดตเลย")
+                                    FitSingleLineText(
+                                        text = "อัปเดตเลย",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        minFontSize = 10.5.sp,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
                                 }
                                 OutlinedButton(
                                     onClick = { openDownloadUrl(release.releasePageUrl) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Text("ดูหน้า Release")
+                                    FitSingleLineText(
+                                        text = "ดูหน้า Release",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        minFontSize = 10.sp
+                                    )
                                 }
                             }
                         }

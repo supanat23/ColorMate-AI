@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,14 +69,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.color.OfficialSymbolAssetStatus
 import com.example.data.LearningContentCatalog
 import com.example.data.UserPreferences
+import com.example.model.AppLanguage
 import com.example.model.ColorAddMapping
 import com.example.ui.components.ColorAddGraphicSymbol
 import com.example.ui.components.ColorAddSymbolSection
+import com.example.ui.components.FitSingleLineText
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.theme.LocalAdaptiveColors
+import com.example.ui.theme.LocalAdaptiveWindowLayout
 
 @Composable
 fun ColorLearningScreen(
@@ -84,13 +90,16 @@ fun ColorLearningScreen(
     onRecordMatchingScore: (Int) -> Unit,
     onRecordQuizResult: (Int) -> Unit,
     onSpeakText: (String) -> Unit,
+    onSpeakBilingual: ((String, String) -> Unit)? = null,
     onBack: () -> Unit
 ) {
+    val lang = preferences.appLanguage
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf(
-        "บทเรียน" to Icons.Rounded.MenuBook,
-        "เกมจับคู่" to Icons.Rounded.Extension,
-        "แบบทดสอบ" to Icons.Rounded.Quiz
+        lang.pickPrimary("บทเรียน", "Lessons") to Icons.Rounded.MenuBook,
+        lang.pickPrimary("เกมจับคู่", "Matching") to Icons.Rounded.Extension,
+        lang.pickPrimary("แบบทดสอบ", "Quiz") to Icons.Rounded.Quiz
     )
 
     Column(
@@ -101,15 +110,15 @@ fun ColorLearningScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ScreenTopBar(
-            titleTh = "เรียนรู้สีและ ColorADD",
-            subtitleEn = "Step-by-Step Color Learning",
+            titleTh = lang.pickPrimary("เรียนรู้สีและ ColorADD", "Color & ColorADD Learning"),
+            subtitleEn = lang.pickSecondaryOrNull("บทเรียน เกมจับคู่ และแบบทดสอบ", "Step-by-Step Color Learning"),
             onBack = onBack
         )
 
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.widthIn(max = 640.dp)
+            modifier = Modifier.widthIn(max = adaptiveWindow.contentMaxWidth)
         ) {
             tabs.forEachIndexed { index, (label, icon) ->
                 Tab(
@@ -118,10 +127,15 @@ fun ColorLearningScreen(
                     text = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(label, style = MaterialTheme.typography.labelLarge)
+                            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                            FitSingleLineText(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                minFontSize = 9.5.sp,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
                         }
                     },
                     modifier = Modifier
@@ -133,7 +147,7 @@ fun ColorLearningScreen(
 
         Box(
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .widthIn(max = adaptiveWindow.contentMaxWidth)
                 .fillMaxSize()
         ) {
             when (selectedTab) {
@@ -142,20 +156,25 @@ fun ColorLearningScreen(
                     resolveAssetStatus = resolveAssetStatus,
                     onToggleLessonCompleted = onToggleLessonCompleted,
                     onStartQuiz = { selectedTab = 2 },
-                    onSpeakText = onSpeakText
+                    onSpeakText = onSpeakText,
+                    onSpeakBilingual = onSpeakBilingual
                 )
                 1 -> MatchingGameTab(
+                    appLanguage = lang,
                     bestScore = preferences.bestMatchingScore,
                     onRecordScore = onRecordMatchingScore,
-                    onSpeakText = onSpeakText
+                    onSpeakText = onSpeakText,
+                    onSpeakBilingual = onSpeakBilingual
                 )
                 2 -> QuizTab(
+                    appLanguage = lang,
                     bestScore = preferences.bestQuizScore,
                     attempts = preferences.quizAttempts,
                     voiceEnabled = preferences.voiceEnabled,
                     resolveAssetStatus = resolveAssetStatus,
                     onRecordQuizResult = onRecordQuizResult,
-                    onSpeakText = onSpeakText
+                    onSpeakText = onSpeakText,
+                    onSpeakBilingual = onSpeakBilingual
                 )
             }
         }
@@ -168,21 +187,18 @@ private fun LessonsTab(
     resolveAssetStatus: (ColorAddMapping) -> OfficialSymbolAssetStatus,
     onToggleLessonCompleted: (String) -> Unit,
     onStartQuiz: () -> Unit,
-    onSpeakText: (String) -> Unit
+    onSpeakText: (String) -> Unit,
+    onSpeakBilingual: ((String, String) -> Unit)? = null
 ) {
     val lessons = LearningContentCatalog.lessons
     val completed = preferences.completedLessons
     val progress = if (lessons.isEmpty()) 0f else completed.size.toFloat() / lessons.size.toFloat()
-    var expandedLessonId by remember { mutableStateOf(lessons.first().id) }
+    var expandedLessonId by remember { mutableStateOf("") }
     val adaptiveColors = LocalAdaptiveColors.current
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val lang = preferences.appLanguage
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    val progressCardContent: @Composable () -> Unit = {
         // Progress Card
         Card(
             shape = MaterialTheme.shapes.large,
@@ -195,18 +211,26 @@ private fun LessonsTab(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "ความก้าวหน้าการเรียนรู้",
+                    FitSingleLineText(
+                        text = lang.pickPrimary("ความก้าวหน้าการเรียนรู้", "Learning Progress"),
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        minFontSize = 11.5.sp,
+                        modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        text = "${completed.size} / ${lessons.size} บท",
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FitSingleLineText(
+                        text = lang.pickPrimary(
+                            "${completed.size} / ${lessons.size} บท",
+                            "${completed.size} / ${lessons.size}"
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        minFontSize = 11.5.sp
                     )
                 }
                 LinearProgressIndicator(
@@ -218,6 +242,7 @@ private fun LessonsTab(
                 )
                 OutlinedButton(
                     onClick = onStartQuiz,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 46.dp)
@@ -225,11 +250,18 @@ private fun LessonsTab(
                 ) {
                     Icon(Icons.Rounded.Quiz, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("เริ่มทำแบบทดสอบสัญลักษณ์ ColorADD")
+                    FitSingleLineText(
+                        text = lang.pickPrimary("เริ่มทำแบบทดสอบสัญลักษณ์ ColorADD", "Start ColorADD Quiz"),
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 10.sp,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
                 }
             }
         }
+    }
 
+    val lessonsListContent: @Composable () -> Unit = {
         lessons.forEach { lesson ->
             val isDone = lesson.id in completed
             val isExpanded = expandedLessonId == lesson.id
@@ -248,7 +280,7 @@ private fun LessonsTab(
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -257,19 +289,21 @@ private fun LessonsTab(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = if (isDone) adaptiveColors.successContainer else MaterialTheme.colorScheme.primaryContainer
+                            color = if (isDone) adaptiveColors.successContainer else MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.weight(1f, fill = false)
                         ) {
-                            Text(
-                                text = if (isDone) "${lesson.levelLabelTh} • เรียนจบแล้ว" else lesson.levelLabelTh,
+                            FitSingleLineText(
+                                text = if (isDone) "${lesson.levelLabelTh} • ${lang.pickPrimary("เรียนจบแล้ว", "Done")}" else lesson.levelLabelTh,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (isDone) adaptiveColors.onSuccessContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                                minFontSize = 10.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                         if (isDone) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "เรียนจบแล้ว",
+                                contentDescription = "Done",
                                 tint = adaptiveColors.success
                             )
                         }
@@ -277,14 +311,19 @@ private fun LessonsTab(
 
                     Text(
                         text = lesson.titleTh,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
                     )
 
                     Text(
-                        text = lesson.summaryTh,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = if (isExpanded) {
+                            lesson.summaryTh
+                        } else {
+                            lang.pickPrimary("แตะเพื่อดูเนื้อหาและตัวอย่างสี", "Tap to expand lesson details")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isExpanded) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     if (isExpanded) {
@@ -315,27 +354,29 @@ private fun LessonsTab(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Text(
-                                                    text = "${ex.colorNameTh} (${ex.colorNameEn})",
+                                                FitSingleLineText(
+                                                    text = lang.pick(ex.colorNameTh, ex.colorNameEn),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     color = MaterialTheme.colorScheme.onSurface,
+                                                    minFontSize = 11.sp,
                                                     modifier = Modifier.weight(1f, fill = false)
                                                 )
                                                 ColorAddGraphicSymbol(
                                                     colorKey = ex.mapping.colorKey,
-                                                    contentDescription = "สัญลักษณ์ ColorADD ${ex.colorNameTh}",
+                                                    contentDescription = "ColorADD ${ex.colorNameEn}",
                                                     size = 30.dp
                                                 )
                                             }
-                                            Text(
+                                            FitSingleLineText(
                                                 text = "ColorADD: ${ex.mapping.formulaExpression}",
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.primary,
-                                                fontWeight = FontWeight.SemiBold
+                                                fontWeight = FontWeight.SemiBold,
+                                                minFontSize = 10.5.sp
                                             )
                                             Text(
-                                                text = ex.mapping.descriptionTh,
-                                                style = MaterialTheme.typography.bodyMedium,
+                                                text = lang.pick(ex.mapping.descriptionTh, ex.mapping.descriptionEn),
+                                                style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -346,7 +387,8 @@ private fun LessonsTab(
                             ColorAddSymbolSection(
                                 mapping = lesson.examples.first().mapping,
                                 assetStatus = resolveAssetStatus(lesson.examples.first().mapping),
-                                compact = true
+                                compact = true,
+                                appLanguage = lang
                             )
 
                             Row(
@@ -354,14 +396,29 @@ private fun LessonsTab(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 OutlinedButton(
-                                    onClick = { onSpeakText("${lesson.titleTh} ${lesson.summaryTh}") },
+                                    onClick = {
+                                        val first = lesson.examples.first()
+                                        val thText = "${lesson.titleTh} ${lesson.summaryTh}"
+                                        val enText = "Color ${first.colorNameEn}, ColorADD formula ${first.mapping.formulaExpression}. ${first.mapping.descriptionEn}"
+                                        if (onSpeakBilingual != null) {
+                                            onSpeakBilingual(thText, enText)
+                                        } else {
+                                            onSpeakText(thText)
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("ฟังบทเรียน")
+                                    FitSingleLineText(
+                                        text = lang.pickPrimary("ฟังบทเรียน", "Listen"),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        minFontSize = 10.sp,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
                                 }
                                 Button(
                                     onClick = { onToggleLessonCompleted(lesson.id) },
@@ -369,6 +426,7 @@ private fun LessonsTab(
                                         containerColor = if (isDone) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
                                         contentColor = if (isDone) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary
                                     ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
@@ -380,7 +438,16 @@ private fun LessonsTab(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (isDone) "ยกเลิกจบ" else "เรียนจบแล้ว")
+                                    FitSingleLineText(
+                                        text = if (isDone) {
+                                            lang.pickPrimary("ยกเลิกจบ", "Undo")
+                                        } else {
+                                            lang.pickPrimary("เรียนจบแล้ว", "Complete")
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        minFontSize = 10.sp,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
                                 }
                             }
                         }
@@ -389,13 +456,54 @@ private fun LessonsTab(
             }
         }
     }
+
+    if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(0.38f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                progressCardContent()
+            }
+            Column(
+                modifier = Modifier
+                    .weight(0.62f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                lessonsListContent()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            progressCardContent()
+            lessonsListContent()
+        }
+    }
 }
 
 @Composable
 private fun MatchingGameTab(
+    appLanguage: AppLanguage,
     bestScore: Int,
     onRecordScore: (Int) -> Unit,
-    onSpeakText: (String) -> Unit
+    onSpeakText: (String) -> Unit,
+    onSpeakBilingual: ((String, String) -> Unit)? = null
 ) {
     val allPairs = remember { LearningContentCatalog.matchingPairs }
     var shuffledFormulas by remember { mutableStateOf(allPairs.shuffled()) }
@@ -403,8 +511,16 @@ private fun MatchingGameTab(
     var selectedFormulaId by remember { mutableStateOf<String?>(null) }
     val matchedIds = remember { mutableStateListOf<String>() }
     var mistakes by remember { mutableIntStateOf(0) }
-    var feedbackTh by remember { mutableStateOf("เลือกสีด้านบน 1 รายการ แล้วจับคู่กับสูตร ColorADD ด้านล่าง") }
+    var feedbackTh by remember {
+        mutableStateOf(
+            appLanguage.pickPrimary(
+                "เลือกสีด้านบน 1 รายการ แล้วจับคู่กับสูตร ColorADD ด้านล่าง",
+                "Pick a color above, then match its ColorADD formula below"
+            )
+        )
+    }
     val adaptiveColors = LocalAdaptiveColors.current
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
 
     fun tryMatch(colorId: String?, formulaId: String?) {
         if (colorId == null || formulaId == null) return
@@ -413,30 +529,36 @@ private fun MatchingGameTab(
                 matchedIds.add(colorId)
             }
             val item = allPairs.first { it.id == colorId }
-            feedbackTh = "ถูกต้อง! ${item.colorNameTh} ใช้สูตร ${item.formulaLabelTh}"
-            onSpeakText(feedbackTh)
+            val thMsg = "ถูกต้อง! ${item.colorNameTh} ใช้สูตร ${item.formulaLabelTh}"
+            val enMsg = "Correct! ${item.colorNameEn} uses ${item.formulaLabelTh}."
+            feedbackTh = appLanguage.pickPrimary(thMsg, enMsg)
+            if (onSpeakBilingual != null) {
+                onSpeakBilingual(thMsg, enMsg)
+            } else {
+                onSpeakText(feedbackTh)
+            }
             selectedColorId = null
             selectedFormulaId = null
             if (matchedIds.size == allPairs.size) {
                 val finalScore = (allPairs.size * 10 - mistakes * 2).coerceAtLeast(10)
                 onRecordScore(finalScore)
-                feedbackTh = "เก่งมาก! จับคู่ครบทุกสีแล้ว ได้ $finalScore คะแนน"
+                feedbackTh = appLanguage.pickPrimary(
+                    "เก่งมาก! จับคู่ครบทุกสีแล้ว ได้ $finalScore คะแนน",
+                    "Great job! All pairs matched — Score: $finalScore"
+                )
             }
         } else {
             mistakes++
-            feedbackTh = "ยังไม่ตรง ลองดูคำใบ้ของสีและแม่สีผสมอีกครั้งนะ"
+            feedbackTh = appLanguage.pickPrimary(
+                "ยังไม่ตรง ลองดูคำใบ้ของสีและแม่สีผสมอีกครั้งนะ",
+                "Not a match — check the primary color formula hint"
+            )
             selectedColorId = null
             selectedFormulaId = null
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    val statusBannerSection: @Composable () -> Unit = {
         Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -453,16 +575,20 @@ private fun MatchingGameTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    FitSingleLineText(
                         text = "จับคู่แล้ว: ${matchedIds.size}/${allPairs.size}",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        minFontSize = 11.5.sp,
+                        modifier = Modifier.weight(1f)
                     )
-                    Text(
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FitSingleLineText(
                         text = "คะแนนสูงสุด: $bestScore",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        minFontSize = 10.5.sp
                     )
                 }
                 Text(
@@ -472,7 +598,9 @@ private fun MatchingGameTab(
                 )
             }
         }
+    }
 
+    val colorChoicesSection: @Composable () -> Unit = {
         Text(
             text = "1. เลือกชื่อสี",
             style = MaterialTheme.typography.titleMedium,
@@ -528,15 +656,17 @@ private fun MatchingGameTab(
                                         .background(swatchColor)
                                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                                 )
-                                Column {
-                                    Text(
+                                Column(modifier = Modifier.weight(1f)) {
+                                    FitSingleLineText(
                                         text = item.colorNameTh,
-                                        style = MaterialTheme.typography.titleMedium
+                                        style = MaterialTheme.typography.titleMedium,
+                                        minFontSize = 11.sp
                                     )
-                                    Text(
+                                    FitSingleLineText(
                                         text = item.colorNameEn,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        minFontSize = 10.sp
                                     )
                                 }
                             }
@@ -545,7 +675,9 @@ private fun MatchingGameTab(
                 }
             }
         }
+    }
 
+    val formulaChoicesSection: @Composable () -> Unit = {
         Text(
             text = "2. เลือกสูตรสัญลักษณ์ ColorADD",
             style = MaterialTheme.typography.titleMedium,
@@ -596,10 +728,11 @@ private fun MatchingGameTab(
                             size = 38.dp
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
+                            FitSingleLineText(
                                 text = item.formulaLabelTh,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                minFontSize = 11.5.sp
                             )
                             Text(
                                 text = item.hintTh,
@@ -618,7 +751,9 @@ private fun MatchingGameTab(
                 }
             }
         }
+    }
 
+    val matchingResetButton: @Composable () -> Unit = {
         OutlinedButton(
             onClick = {
                 matchedIds.clear()
@@ -635,7 +770,54 @@ private fun MatchingGameTab(
         ) {
             Icon(Icons.Rounded.Refresh, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("เล่นใหม่อีกครั้ง")
+            FitSingleLineText(
+                text = "เล่นใหม่อีกครั้ง",
+                style = MaterialTheme.typography.labelLarge,
+                minFontSize = 11.sp
+            )
+        }
+    }
+
+    if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                statusBannerSection()
+                colorChoicesSection()
+                matchingResetButton()
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                formulaChoicesSection()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            statusBannerSection()
+            colorChoicesSection()
+            formulaChoicesSection()
+            matchingResetButton()
         }
     }
 }
@@ -643,55 +825,58 @@ private fun MatchingGameTab(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuizTab(
+    appLanguage: AppLanguage,
     bestScore: Int,
     attempts: Int,
     voiceEnabled: Boolean,
     resolveAssetStatus: (ColorAddMapping) -> OfficialSymbolAssetStatus,
     onRecordQuizResult: (Int) -> Unit,
-    onSpeakText: (String) -> Unit
+    onSpeakText: (String) -> Unit,
+    onSpeakBilingual: ((String, String) -> Unit)? = null
 ) {
     val questions = remember { LearningContentCatalog.quizQuestions }
     var currentIndex by remember { mutableIntStateOf(0) }
     val selectedAnswers = remember { mutableStateListOf<Int?>().apply { repeat(questions.size) { add(null) } } }
     var isFinished by remember { mutableStateOf(false) }
     val adaptiveColors = LocalAdaptiveColors.current
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
 
     val runningScore = questions.indices.count { i ->
         selectedAnswers[i] != null && selectedAnswers[i] == questions[i].correctIndex
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        if (!isFinished) {
-            val question = questions[currentIndex]
-            val selectedOption = selectedAnswers[currentIndex]
-            val hasAnswered = selectedOption != null
-            val isAnswerCorrect = selectedOption == question.correctIndex
+    if (!isFinished) {
+        val question = questions[currentIndex]
+        val selectedOption = selectedAnswers[currentIndex]
+        val hasAnswered = selectedOption != null
+        val isAnswerCorrect = selectedOption == question.correctIndex
+
+        val progressAndPromptSection: @Composable () -> Unit = {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                FitSingleLineText(
                     text = "ข้อที่ ${currentIndex + 1} / ${questions.size}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    minFontSize = 12.sp,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    Text(
+                    FitSingleLineText(
                         text = "คะแนนตอนนี้: $runningScore • สูงสุด $bestScore/${questions.size}",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        minFontSize = 9.5.sp,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
@@ -739,11 +924,13 @@ private fun QuizTab(
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
-                                    Text(
+                                    FitSingleLineText(
                                         text = "สัญลักษณ์ ColorADD® ประจำคำถาม",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        minFontSize = 10.5.sp,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
 
@@ -806,6 +993,20 @@ private fun QuizTab(
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                }
+            }
+        }
+
+        val optionsAndActionsSection: @Composable () -> Unit = {
+            Card(
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
 
                     question.options.forEachIndexed { optIdx, optionText ->
                         val isChosen = selectedOption == optIdx
@@ -839,7 +1040,16 @@ private fun QuizTab(
                                         } else {
                                             "ยังไม่ถูกต้อง คำตอบที่ถูกคือ ${question.options[question.correctIndex]} "
                                         }
-                                        onSpeakText(prefix + question.explanationTh)
+                                        val enVoice = if (optIdx == question.correctIndex) {
+                                            "Correct! ${question.colorAddMapping?.descriptionEn ?: ""}"
+                                        } else {
+                                            "Incorrect. The answer is ${question.options[question.correctIndex]}."
+                                        }
+                                        if (onSpeakBilingual != null && appLanguage != AppLanguage.THAI) {
+                                            onSpeakBilingual(prefix + question.explanationTh, enVoice)
+                                        } else {
+                                            onSpeakText(prefix + question.explanationTh)
+                                        }
                                     }
                                 }
                             },
@@ -877,7 +1087,16 @@ private fun QuizTab(
                                                     } else {
                                                         "ยังไม่ถูกต้อง คำตอบที่ถูกคือ ${question.options[question.correctIndex]} "
                                                     }
-                                                    onSpeakText(prefix + question.explanationTh)
+                                                    val enVoice = if (optIdx == question.correctIndex) {
+                                                        "Correct! ${question.colorAddMapping?.descriptionEn ?: ""}"
+                                                    } else {
+                                                        "Incorrect. The answer is ${question.options[question.correctIndex]}."
+                                                    }
+                                                    if (onSpeakBilingual != null && appLanguage != AppLanguage.THAI) {
+                                                        onSpeakBilingual(prefix + question.explanationTh, enVoice)
+                                                    } else {
+                                                        onSpeakText(prefix + question.explanationTh)
+                                                    }
                                                 }
                                             }
                                         }
@@ -1005,7 +1224,11 @@ private fun QuizTab(
                                 ) {
                                     Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("ฟังคำอธิบาย")
+                                    FitSingleLineText(
+                                        text = "ฟังคำอธิบาย",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        minFontSize = 10.5.sp
+                                    )
                                 }
                             }
                         }
@@ -1020,13 +1243,19 @@ private fun QuizTab(
                 OutlinedButton(
                     onClick = { if (currentIndex > 0) currentIndex-- },
                     enabled = currentIndex > 0,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 52.dp)
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("ข้อก่อนหน้า")
+                    FitSingleLineText(
+                        text = "ข้อก่อนหน้า",
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 10.5.sp,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
                 }
 
                 Button(
@@ -1043,12 +1272,18 @@ private fun QuizTab(
                         }
                     },
                     enabled = hasAnswered,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 52.dp)
                         .testTag("quiz_next_submit_button")
                 ) {
-                    Text(if (currentIndex < questions.lastIndex) "ข้อถัดไป" else "ดูสรุปผลคะแนน")
+                    FitSingleLineText(
+                        text = if (currentIndex < questions.lastIndex) "ข้อถัดไป" else "ดูสรุปผลคะแนน",
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 10.5.sp,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
                         imageVector = if (currentIndex < questions.lastIndex) {
@@ -1061,8 +1296,49 @@ private fun QuizTab(
                     )
                 }
             }
+        }
+
+        if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    progressAndPromptSection()
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1.05f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    optionsAndActionsSection()
+                }
+            }
         } else {
-            val score = questions.indices.count { i -> selectedAnswers[i] == questions[i].correctIndex }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                progressAndPromptSection()
+                optionsAndActionsSection()
+            }
+        }
+    } else {
+        val score = questions.indices.count { i -> selectedAnswers[i] == questions[i].correctIndex }
+        val summaryScoreCard: @Composable () -> Unit = {
             Card(
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
@@ -1092,7 +1368,31 @@ private fun QuizTab(
                     )
                 }
             }
+        }
 
+        val retakeButton: @Composable () -> Unit = {
+            Button(
+                onClick = {
+                    for (i in selectedAnswers.indices) selectedAnswers[i] = null
+                    currentIndex = 0
+                    isFinished = false
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .testTag("quiz_retake_button")
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                FitSingleLineText(
+                    text = "ทำแบบทดสอบอีกครั้ง",
+                    style = MaterialTheme.typography.labelLarge,
+                    minFontSize = 11.sp
+                )
+            }
+        }
+
+        val answerReviewList: @Composable () -> Unit = {
             Text(
                 text = "เฉลยและคำอธิบาย",
                 style = MaterialTheme.typography.titleLarge,
@@ -1133,21 +1433,46 @@ private fun QuizTab(
                     }
                 }
             }
+        }
 
-            Button(
-                onClick = {
-                    for (i in selectedAnswers.indices) selectedAnswers[i] = null
-                    currentIndex = 0
-                    isFinished = false
-                },
+        if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .testTag("quiz_retake_button")
+                    .fillMaxSize()
+                    .padding(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("ทำแบบทดสอบอีกครั้ง")
+                Column(
+                    modifier = Modifier
+                        .weight(0.4f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    summaryScoreCard()
+                    retakeButton()
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(0.6f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    answerReviewList()
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                summaryScoreCard()
+                answerReviewList()
+                retakeButton()
             }
         }
     }

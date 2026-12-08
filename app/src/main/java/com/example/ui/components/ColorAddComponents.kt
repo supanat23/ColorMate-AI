@@ -29,6 +29,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -70,9 +72,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import com.example.color.OfficialSymbolAssetStatus
 import com.example.color.PixelColorAnalyzer
+import com.example.model.AppLanguage
 import com.example.model.ColorAddMapping
 import com.example.ui.theme.MonoFontFamily
 
@@ -295,7 +299,8 @@ fun ColorAddSymbolSection(
     mapping: ColorAddMapping,
     assetStatus: OfficialSymbolAssetStatus,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    appLanguage: AppLanguage = AppLanguage.THAI
 ) {
     var showGuideDialog by remember { mutableStateOf(false) }
 
@@ -315,6 +320,7 @@ fun ColorAddSymbolSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -323,10 +329,12 @@ fun ColorAddSymbolSection(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Text(
-                        text = "ระบบสัญลักษณ์ ColorADD®",
+                    FitSingleLineText(
+                        text = appLanguage.pickPrimary("ระบบสัญลักษณ์ ColorADD®", "ColorADD® Symbol System"),
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        minFontSize = 11.5.sp,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 TextButton(
@@ -335,11 +343,15 @@ fun ColorAddSymbolSection(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = "ข้อมูลชุดสัญลักษณ์ ColorADD",
+                        contentDescription = appLanguage.pickPrimary("ข้อมูลชุดสัญลักษณ์ ColorADD", "ColorADD pack info"),
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("ข้อมูลเพิ่มเติม")
+                    FitSingleLineText(
+                        text = appLanguage.pickPrimary("ข้อมูลเพิ่มเติม", "More Info"),
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 10.sp
+                    )
                 }
             }
 
@@ -357,7 +369,7 @@ fun ColorAddSymbolSection(
                         ) {
                             Image(
                                 bitmap = assetStatus.bitmap.asImageBitmap(),
-                                contentDescription = "สัญลักษณ์ ColorADD อย่างเป็นทางการสำหรับ ${mapping.baseColorTh}",
+                                contentDescription = "ColorADD ${mapping.baseColorEn}",
                                 modifier = Modifier
                                     .size(84.dp)
                                     .padding(10.dp),
@@ -376,7 +388,7 @@ fun ColorAddSymbolSection(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "ชุดสัญลักษณ์ที่ได้รับอนุญาต",
+                                    text = appLanguage.pickPrimary("ชุดสัญลักษณ์ที่ได้รับอนุญาต", "Licensed Symbol Pack"),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.tertiary
                                 )
@@ -387,7 +399,7 @@ fun ColorAddSymbolSection(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "ไฟล์: ${assetStatus.assetFileName}",
+                                text = "${appLanguage.pickPrimary("ไฟล์", "File")}: ${assetStatus.assetFileName}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -403,7 +415,7 @@ fun ColorAddSymbolSection(
                     ) {
                         ColorAddGraphicSymbol(
                             colorKey = mapping.colorKey,
-                            contentDescription = "สัญลักษณ์ ColorADD สำหรับ ${mapping.baseColorTh}",
+                            contentDescription = "ColorADD ${mapping.baseColorEn}",
                             size = 80.dp,
                             modifier = Modifier.testTag("coloradd_graphic_${mapping.colorKey}")
                         )
@@ -411,22 +423,27 @@ fun ColorAddSymbolSection(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = mapping.baseColorTh,
+                            FitSingleLineText(
+                                text = appLanguage.pickPrimary(mapping.baseColorTh, mapping.baseColorEn),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                minFontSize = 13.sp
                             )
-                            Text(
+                            FitSingleLineText(
                                 text = mapping.formulaExpression,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                minFontSize = 11.5.sp
                             )
-                            Text(
-                                text = mapping.baseColorEn,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            appLanguage.pickSecondaryOrNull(mapping.baseColorTh, mapping.baseColorEn)?.let { sub ->
+                                FitSingleLineText(
+                                    text = sub,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    minFontSize = 9.5.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -435,7 +452,10 @@ fun ColorAddSymbolSection(
             // Standard ColorADD Composition Formula Badges
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "หลักการประกอบตามมาตรฐาน ColorADD: ${mapping.formulaExpression}",
+                    text = appLanguage.pickPrimary(
+                        "สูตรมาตรฐาน ColorADD: ${mapping.formulaExpression}",
+                        "ColorADD Formula: ${mapping.formulaExpression}"
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -443,7 +463,12 @@ fun ColorAddSymbolSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    mapping.formulaComponentsTh.forEach { component ->
+                    val chips = if (appLanguage == AppLanguage.ENGLISH) {
+                        listOf(mapping.baseColorEn, mapping.formulaExpression)
+                    } else {
+                        mapping.formulaComponentsTh
+                    }
+                    chips.forEach { component ->
                         AssistChip(
                             onClick = {},
                             label = {
@@ -466,16 +491,20 @@ fun ColorAddSymbolSection(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = mapping.descriptionTh,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                        Text(
-                            text = mapping.descriptionEn,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                        )
+                        if (appLanguage != AppLanguage.ENGLISH) {
+                            Text(
+                                text = mapping.descriptionTh,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                        if (appLanguage != AppLanguage.THAI) {
+                            Text(
+                                text = mapping.descriptionEn,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
                     }
                 }
             }
@@ -483,44 +512,65 @@ fun ColorAddSymbolSection(
     }
 
     if (showGuideDialog) {
-        ColorAddLicenseGuideDialog(onDismiss = { showGuideDialog = false })
+        ColorAddLicenseGuideDialog(
+            appLanguage = appLanguage,
+            onDismiss = { showGuideDialog = false }
+        )
     }
 }
 
 @Composable
-fun ColorAddLicenseGuideDialog(onDismiss: () -> Unit) {
+fun ColorAddLicenseGuideDialog(
+    appLanguage: AppLanguage = AppLanguage.THAI,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "การติดตั้งชุดไฟล์สัญลักษณ์ ColorADD®",
+                text = appLanguage.pickPrimary(
+                    "การติดตั้งชุดไฟล์สัญลักษณ์ ColorADD®",
+                    "Installing Official ColorADD® Symbol Assets"
+                ),
                 style = MaterialTheme.typography.titleLarge
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "ColorADD® เป็นระบบสัญลักษณ์สากลที่มีลิขสิทธิ์และเครื่องหมายการค้าจดทะเบียนโดย Miguel Neiva (ColorADD.Social) ColorMate AI จึงแยกโฟลเดอร์จัดเก็บไฟล์ไว้โดยเฉพาะ",
+                    text = appLanguage.pickPrimary(
+                        "ColorADD® เป็นระบบสัญลักษณ์สากลที่มีลิขสิทธิ์และเครื่องหมายการค้าจดทะเบียนโดย Miguel Neiva (ColorADD.Social) ColorMate AI จึงแยกโฟลเดอร์จัดเก็บไฟล์ไว้โดยเฉพาะ",
+                        "ColorADD® is a registered universal color symbol system by Miguel Neiva (ColorADD.Social). Official symbol assets are kept in a dedicated folder."
+                    ),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = "ขั้นตอนสำหรับผู้พัฒนา / องค์กรที่ได้รับอนุญาต:",
+                    text = appLanguage.pickPrimary(
+                        "ขั้นตอนสำหรับผู้พัฒนา / องค์กรที่ได้รับอนุญาต:",
+                        "Steps for licensed developers / organizations:"
+                    ),
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = "1. นำไฟล์ภาพสัญลักษณ์มาตรฐาน (.png หรือ .webp) เช่น coloradd_red.png, coloradd_yellow.png, coloradd_blue.png, coloradd_black.png, coloradd_white.png, coloradd_green.png ไปวางไว้ใน:\napp/src/main/assets/coloradd_official/",
+                    text = appLanguage.pickPrimary(
+                        "1. นำไฟล์ภาพสัญลักษณ์มาตรฐาน (.png หรือ .webp) เช่น coloradd_red.png, coloradd_yellow.png, coloradd_blue.png ไปวางไว้ใน:\napp/src/main/assets/coloradd_official/",
+                        "1. Place licensed symbol files (.png or .webp) such as coloradd_red.png, coloradd_yellow.png into:\napp/src/main/assets/coloradd_official/"
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = MonoFontFamily
                 )
                 Text(
-                    text = "2. เมื่อ Build แอปใหม่ ColorMate AI จะตรวจพบไฟล์และแสดงสัญลักษณ์ต้นฉบับให้อัตโนมัติทันที",
+                    text = appLanguage.pickPrimary(
+                        "2. เมื่อ Build แอปใหม่ ColorMate AI จะตรวจพบไฟล์และแสดงสัญลักษณ์ต้นฉบับให้อัตโนมัติทันที",
+                        "2. Rebuild the app and ColorMate AI will automatically load the licensed symbols."
+                    ),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("เข้าใจแล้ว")
+                Text(appLanguage.pickPrimary("เข้าใจแล้ว", "Got it"))
             }
         }
     )
@@ -553,50 +603,56 @@ fun ScreenTopBar(
         color = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        Column {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                if (onBack != null) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("top_bar_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "ย้อนกลับ",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (onBack != null) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("top_bar_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "ย้อนกลับ",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        FitSingleLineText(
+                            text = titleTh,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            minFontSize = 14.5.sp
+                        )
+                        if (!subtitleEn.isNullOrBlank()) {
+                            FitSingleLineText(
+                                text = subtitleEn,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                minFontSize = 10.sp
+                            )
+                        }
+                    }
                 }
-                Column {
-                    Text(
-                        text = titleTh,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (!subtitleEn.isNullOrBlank()) {
-                        Text(
-                            text = subtitleEn,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                if (trailingContent != null) {
+                    trailingContent()
                 }
             }
-            if (trailingContent != null) {
-                trailingContent()
-            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
         }
     }
 }
@@ -699,6 +755,12 @@ fun InteractivePhotoCrosshairBox(
     colorFilter: ColorFilter? = null,
     contentDescription: String,
     maxHeight: Dp = 440.dp,
+    primaryLabel: String? = null,
+    secondaryNormX: Float? = null,
+    secondaryNormY: Float? = null,
+    secondaryRgbInt: Int? = null,
+    secondaryLabel: String? = null,
+    activePointIsSecondary: Boolean = false,
     modifier: Modifier = Modifier,
     onSelectPoint: (Float, Float) -> Unit
 ) {
@@ -772,29 +834,54 @@ fun InteractivePhotoCrosshairBox(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val tx = normX * size.width
                 val ty = normY * size.height
+
+                if (secondaryNormX != null && secondaryNormY != null && secondaryRgbInt != null) {
+                    val sx = secondaryNormX * size.width
+                    val sy = secondaryNormY * size.height
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.85f),
+                        start = Offset(tx, ty),
+                        end = Offset(sx, sy),
+                        strokeWidth = 3f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                    )
+                    drawAdaptiveContrastCrosshair(
+                        center = Offset(sx, sy),
+                        sampledRgbInt = secondaryRgbInt,
+                        showAimBox = false,
+                        ringRadius = if (activePointIsSecondary) 26f else 22f
+                    )
+                }
+
                 drawAdaptiveContrastCrosshair(
                     center = Offset(tx, ty),
                     sampledRgbInt = sampledRgbInt,
                     showAimBox = false,
-                    ringRadius = 26f
+                    ringRadius = if (!activePointIsSecondary) 26f else 22f
                 )
+
+                val loupeNormX = if (activePointIsSecondary && secondaryNormX != null) secondaryNormX else normX
+                val loupeNormY = if (activePointIsSecondary && secondaryNormY != null) secondaryNormY else normY
+                val loupeRgb = if (activePointIsSecondary && secondaryRgbInt != null) secondaryRgbInt else sampledRgbInt
+                val activeCenterX = loupeNormX * size.width
+                val activeCenterY = loupeNormY * size.height
 
                 if (isDragging && size.width > 120f && size.height > 120f) {
                     val loupeR = 44.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.24f)
                     val offsetDist = 78.dp.toPx()
-                    val loupeY = if (ty > size.height * 0.45f) {
-                        (ty - offsetDist).coerceAtLeast(loupeR + 8f)
+                    val loupeY = if (activeCenterY > size.height * 0.45f) {
+                        (activeCenterY - offsetDist).coerceAtLeast(loupeR + 8f)
                     } else {
-                        (ty + offsetDist).coerceAtMost(size.height - loupeR - 8f)
+                        (activeCenterY + offsetDist).coerceAtMost(size.height - loupeR - 8f)
                     }
-                    val loupeX = tx.coerceIn(loupeR + 8f, size.width - loupeR - 8f)
+                    val loupeX = activeCenterX.coerceIn(loupeR + 8f, size.width - loupeR - 8f)
                     val loupeCenter = Offset(loupeX, loupeY)
 
                     val cropSide = (minOf(imageBitmap.width, imageBitmap.height) * 0.20f)
                         .roundToInt()
                         .coerceIn(6, minOf(imageBitmap.width, imageBitmap.height))
-                    val pxX = (normX * (imageBitmap.width - 1)).roundToInt()
-                    val pxY = (normY * (imageBitmap.height - 1)).roundToInt()
+                    val pxX = (loupeNormX * (imageBitmap.width - 1)).roundToInt()
+                    val pxY = (loupeNormY * (imageBitmap.height - 1)).roundToInt()
                     val srcX = (pxX - cropSide / 2).coerceIn(0, (imageBitmap.width - cropSide).coerceAtLeast(0))
                     val srcY = (pxY - cropSide / 2).coerceIn(0, (imageBitmap.height - cropSide).coerceAtLeast(0))
 
@@ -822,7 +909,7 @@ fun InteractivePhotoCrosshairBox(
                         )
                         drawAdaptiveContrastCrosshair(
                             center = loupeCenter,
-                            sampledRgbInt = sampledRgbInt,
+                            sampledRgbInt = loupeRgb,
                             showAimBox = false,
                             ringRadius = 14f
                         )
@@ -839,6 +926,44 @@ fun InteractivePhotoCrosshairBox(
                         center = loupeCenter,
                         style = Stroke(width = 2.5f)
                     )
+                }
+            }
+
+            if (primaryLabel != null && secondaryNormX != null && secondaryNormY != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (!activePointIsSecondary) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.78f),
+                    contentColor = if (!activePointIsSecondary) MaterialTheme.colorScheme.onPrimary else Color.White,
+                    border = BorderStroke(1.5.dp, Color.White),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = "$primaryLabel: ${(normX * 100).roundToInt()}%, ${(normY * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+
+                if (secondaryLabel != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (activePointIsSecondary) MaterialTheme.colorScheme.secondary else Color.Black.copy(alpha = 0.78f),
+                        contentColor = if (activePointIsSecondary) MaterialTheme.colorScheme.onSecondary else Color.White,
+                        border = BorderStroke(1.5.dp, Color.White),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                    ) {
+                        Text(
+                            text = "$secondaryLabel: ${(secondaryNormX * 100).roundToInt()}%, ${(secondaryNormY * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
         }

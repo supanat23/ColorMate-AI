@@ -6,6 +6,7 @@ import com.example.model.ColorAnalysisResult
 import com.example.model.ColorFamily
 import com.example.model.ColorVisionProfile
 import com.example.model.DetectedColorChip
+import com.example.model.FruitType
 import com.example.model.LightingCondition
 import com.example.model.PixelSampleResult
 import com.example.model.ShadeIntensity
@@ -361,7 +362,8 @@ object PixelColorAnalyzer {
     fun buildLocalColorAnalysisResult(
         pixelSample: PixelSampleResult,
         visionProfile: ColorVisionProfile,
-        confusionAlertEnabled: Boolean
+        confusionAlertEnabled: Boolean,
+        selectedFruit: FruitType? = null
     ): ColorAnalysisResult {
         val family = pixelSample.estimatedFamily
         val shade = pixelSample.estimatedShade
@@ -395,6 +397,11 @@ object PixelColorAnalyzer {
         } else {
             "ความมั่นใจปานกลาง-ต่ำ ($confidencePct%) — สภาพแสงอาจส่งผลต่อสี"
         }
+        val confidenceLabelEn = if (isLightingNormal) {
+            "High ($confidencePct%)"
+        } else {
+            "Moderate-Low ($confidencePct%) — lighting may affect accuracy"
+        }
 
         val noteTh = when (pixelSample.lightingCondition) {
             LightingCondition.TOO_DARK ->
@@ -405,9 +412,26 @@ object PixelColorAnalyzer {
                 "วิเคราะห์ค่าสีจากพิกเซลที่เลือก พร้อมเทียบสัญลักษณ์ ColorADD® และตรวจสอบคู่สีเสี่ยงสับสนเรียบร้อยแล้ว"
         }
 
+        val noteEn = when (pixelSample.lightingCondition) {
+            LightingCondition.TOO_DARK ->
+                "Sampled pixel color. The area is dark—turn on the flashlight or move to brighter light for better accuracy."
+            LightingCondition.TOO_BRIGHT ->
+                "Sampled pixel color. Strong glare detected—try avoiding direct reflections for truer color."
+            LightingCondition.NORMAL ->
+                "Analyzed real pixel color, matched ColorADD® symbol, and checked confusion color pairs."
+        }
+
+        val fruitRipeness = selectedFruit?.let { fruit ->
+            FruitRipenessAnalyzer.evaluate(
+                fruitType = fruit,
+                pixelSample = pixelSample,
+                isManualSelection = true
+            )
+        }
+
         return ColorAnalysisResult(
-            objectNameTh = "จุดที่เลือกในภาพ",
-            objectNameEn = "Selected Target Area",
+            objectNameTh = selectedFruit?.nameTh ?: "จุดที่เลือกในภาพ",
+            objectNameEn = selectedFruit?.nameEn ?: "Selected Target Area",
             colorNameTh = pixelSample.estimatedNameTh,
             colorNameEn = pixelSample.estimatedNameEn,
             shadeDescriptionTh = shade.labelTh,
@@ -425,7 +449,13 @@ object PixelColorAnalyzer {
             confusionWarning = confusionWarning,
             analysisNoteTh = noteTh,
             analyzedOnline = false,
-            disclaimerTh = "ค่าสีและสัญลักษณ์คำนวณจากค่าพิกเซลจริงในจุดที่เลือก เนื่องจากสภาพแสงและสมดุลสีขาวอาจส่งผลต่อสีที่ปรากฏ"
+            disclaimerTh = "ค่าสีและสัญลักษณ์คำนวณจากค่าพิกเซลจริงในจุดที่เลือก เนื่องจากสภาพแสงและสมดุลสีขาวอาจส่งผลต่อสีที่ปรากฏ",
+            shadeDescriptionEn = shade.labelEn,
+            confidenceLabelEn = confidenceLabelEn,
+            lightingWarningEn = pixelSample.lightingCondition.warningEn,
+            analysisNoteEn = noteEn,
+            disclaimerEn = "Color names and symbols are calculated from real pixel telemetry. Lighting and white balance may affect appearance.",
+            fruitRipeness = fruitRipeness
         )
     }
 

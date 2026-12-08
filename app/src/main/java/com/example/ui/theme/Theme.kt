@@ -12,11 +12,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.Dp
 import com.example.model.ColorVisionProfile
 
 val LocalAdaptiveColors = staticCompositionLocalOf {
     adaptiveSemanticColorsFor(ColorVisionProfile.NONE, darkTheme = false)
 }
+
+private val LocalViewportWidthFactorApplied = staticCompositionLocalOf { false }
 
 val AppShapes = Shapes(
     small = RoundedCornerShape(12.dp),
@@ -24,6 +28,13 @@ val AppShapes = Shapes(
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
+
+internal fun responsiveFontScaleFactor(availableWidth: Dp): Float = when {
+    availableWidth < 336.dp -> 0.88f
+    availableWidth < 376.dp -> 0.94f
+    availableWidth >= 600.dp -> 1.05f
+    else -> 1.0f
+}
 
 @Composable
 fun ColorMateTheme(
@@ -91,20 +102,54 @@ fun ColorMateTheme(
     }
 
     val currentDensity = LocalDensity.current
-    val effectiveScale = (currentDensity.fontScale * userFontScale).coerceIn(0.8f, 1.75f)
+    val alreadyScaledViewport = LocalViewportWidthFactorApplied.current
 
-    CompositionLocalProvider(
-        LocalAdaptiveColors provides adaptive,
-        LocalDensity provides Density(
-            density = currentDensity.density,
-            fontScale = effectiveScale
-        )
-    ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = AppTypography,
-            shapes = AppShapes,
-            content = content
-        )
+    if (alreadyScaledViewport) {
+        val effectiveScale = (currentDensity.fontScale * userFontScale).coerceIn(0.8f, 1.75f)
+        CompositionLocalProvider(
+            LocalAdaptiveColors provides adaptive,
+            LocalDensity provides Density(
+                density = currentDensity.density,
+                fontScale = effectiveScale
+            )
+        ) {
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = AppTypography,
+                shapes = AppShapes,
+                content = content
+            )
+        }
+    } else {
+        BoxWithConstraints {
+            val boundedWidth = if (constraints.hasBoundedWidth) maxWidth else 411.dp
+            val boundedHeight = if (constraints.hasBoundedHeight) maxHeight else 915.dp
+            val widthFactor = if (constraints.hasBoundedWidth) {
+                responsiveFontScaleFactor(maxWidth)
+            } else {
+                1.0f
+            }
+            val adaptiveWindow = computeAdaptiveWindowLayout(
+                maxWidth = boundedWidth,
+                maxHeight = boundedHeight
+            )
+            val effectiveScale = (currentDensity.fontScale * userFontScale * widthFactor).coerceIn(0.78f, 1.75f)
+            CompositionLocalProvider(
+                LocalAdaptiveColors provides adaptive,
+                LocalAdaptiveWindowLayout provides adaptiveWindow,
+                LocalViewportWidthFactorApplied provides true,
+                LocalDensity provides Density(
+                    density = currentDensity.density,
+                    fontScale = effectiveScale
+                )
+            ) {
+                MaterialTheme(
+                    colorScheme = colorScheme,
+                    typography = AppTypography,
+                    shapes = AppShapes,
+                    content = content
+                )
+            }
+        }
     }
 }

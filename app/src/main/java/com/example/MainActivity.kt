@@ -1,26 +1,51 @@
 package com.example
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.firebase.configureAppCheck
+import com.example.haptic.ScanHapticPattern
+import com.example.model.AppLanguage
+import com.example.ui.components.ColorMateNavigationRail
 import com.example.ui.screens.ColorAlertScreen
 import com.example.ui.screens.ColorLearningScreen
 import com.example.ui.screens.ColorResultScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ScanColorScreen
+import com.example.ui.screens.ScanHistoryScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.VisionSetupScreen
 import com.example.ui.theme.ColorMateTheme
+import com.example.ui.theme.LocalAdaptiveWindowLayout
 import com.example.viewmodel.ColorMateViewModel
+import com.example.viewmodel.VolumeCameraAction
 
 object AppRoutes {
     const val SPLASH = "splash"
@@ -28,6 +53,7 @@ object AppRoutes {
     const val HOME = "home"
     const val SCAN = "scan_color"
     const val RESULT = "color_result"
+    const val HISTORY = "scan_history"
     const val LEARNING = "color_learning"
     const val COLOR_ALERT = "color_alert"
     const val SETTINGS = "settings"
@@ -37,6 +63,28 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: ColorMateViewModel by viewModels {
         ColorMateViewModel.Factory(application)
+    }
+
+    @Volatile
+    private var currentNavRoute: String? = null
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (currentNavRoute == AppRoutes.SCAN) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_VOLUME_UP -> {
+                    if (viewModel.dispatchVolumeCameraAction(VolumeCameraAction.CAPTURE)) {
+                        viewModel.playHaptic(ScanHapticPattern.SHUTTER_PRESS)
+                        return true
+                    }
+                }
+                KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    if (viewModel.dispatchVolumeCameraAction(VolumeCameraAction.TOGGLE_FREEZE)) {
+                        return true
+                    }
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +99,10 @@ class MainActivity : ComponentActivity() {
             val scanState by viewModel.scanState.collectAsStateWithLifecycle()
             val resultState by viewModel.resultState.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+            val selectedFruit by viewModel.selectedFruit.collectAsStateWithLifecycle()
+            val highlightTargetColor by viewModel.highlightTargetColor.collectAsStateWithLifecycle()
+            val dualCompareState by viewModel.dualCompareState.collectAsStateWithLifecycle()
+            val scanHistory by viewModel.scanHistory.collectAsStateWithLifecycle()
             val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
             val ttsStatusNote by viewModel.ttsStatusNote.collectAsStateWithLifecycle()
 
@@ -59,13 +111,122 @@ class MainActivity : ComponentActivity() {
                 userFontScale = preferences.fontScale
             ) {
                 val navController = rememberNavController()
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = navBackStackEntry?.destination?.route
 
-                NavHost(
-                    navController = navController,
-                    startDestination = AppRoutes.SPLASH
+                LaunchedEffect(currentRoute) {
+                    currentNavRoute = currentRoute
+                }
+
+                ColorMateAdaptiveShell(
+                    currentRoute = currentRoute,
+                    appLanguage = preferences.appLanguage,
+                    historyCount = scanHistory.size,
+                    onNavigateRail = { targetRoute ->
+                        viewModel.stopSpeaking()
+                        if (targetRoute == AppRoutes.SCAN) {
+                            viewModel.resetToLiveCamera()
+                        }
+                        if (targetRoute == AppRoutes.HOME) {
+                            navController.navigate(AppRoutes.HOME) {
+                                popUpTo(AppRoutes.HOME) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        } else if (currentRoute != targetRoute) {
+                            navController.navigate(targetRoute) {
+                                popUpTo(AppRoutes.HOME) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    }
                 ) {
-                    composable(AppRoutes.SPLASH) {
+                    ColorMateNavHost(
+                        navController = navController,
+                        viewModel = viewModel,
+                        preferences = preferences,
+                        scanState = scanState,
+                        resultState = resultState,
+                        updateState = updateState,
+                        selectedFruit = selectedFruit,
+                        highlightTargetColor = highlightTargetColor,
+                        dualCompareState = dualCompareState,
+                        scanHistory = scanHistory,
+                        isSpeaking = isSpeaking,
+                        ttsStatusNote = ttsStatusNote
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ColorMateAdaptiveShell(
+    currentRoute: String?,
+    appLanguage: AppLanguage,
+    historyCount: Int,
+    onNavigateRail: (String) -> Unit,
+    content: @Composable () -> Unit
+) {
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val showRail = adaptiveWindow.shouldUseNavigationRail &&
+        currentRoute != AppRoutes.SPLASH &&
+        currentRoute != AppRoutes.ONBOARDING
+
+    if (showRail) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            ColorMateNavigationRail(
+                currentRoute = currentRoute,
+                appLanguage = appLanguage,
+                historyCount = historyCount,
+                onNavigate = onNavigateRail
+            )
+            VerticalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+            ) {
+                content()
+            }
+        }
+    } else {
+        Box(modifier = Modifier.fillMaxSize()) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ColorMateNavHost(
+    navController: NavHostController,
+    viewModel: ColorMateViewModel,
+    preferences: com.example.data.UserPreferences,
+    scanState: com.example.viewmodel.ScanUiState,
+    resultState: com.example.viewmodel.ResultUiState,
+    updateState: com.example.viewmodel.UpdateCheckUiState,
+    selectedFruit: com.example.model.FruitType?,
+    highlightTargetColor: com.example.model.ColorFamily,
+    dualCompareState: com.example.viewmodel.DualCompareState,
+    scanHistory: List<com.example.data.history.ScanHistoryEntity>,
+    isSpeaking: Boolean,
+    ttsStatusNote: String?
+) {
+    NavHost(
+        navController = navController,
+        startDestination = AppRoutes.SPLASH
+    ) {
+        composable(AppRoutes.SPLASH) {
                         SplashScreen(
+                            appLanguage = preferences.appLanguage,
+                            onSelectLanguage = viewModel::setAppLanguage,
                             onNavigateToHome = {
                                 val nextRoute = if (preferences.hasCompletedOnboarding) {
                                     AppRoutes.HOME
@@ -84,6 +245,7 @@ class MainActivity : ComponentActivity() {
                         VisionSetupScreen(
                             initialProfile = preferences.visionProfile,
                             initialThemeOverride = preferences.themeProfileOverride,
+                            appLanguage = preferences.appLanguage,
                             onComplete = { selectedProfile, themeOverride ->
                                 viewModel.completeOnboarding(selectedProfile, themeOverride)
                                 navController.navigate(AppRoutes.HOME) {
@@ -97,14 +259,19 @@ class MainActivity : ComponentActivity() {
                     composable(AppRoutes.HOME) {
                         HomeScreen(
                             preferences = preferences,
+                            historyCount = scanHistory.size,
                             onSelectVisionProfile = viewModel::setVisionProfile,
                             onSelectThemeOverride = viewModel::setThemeProfileOverride,
+                            onSelectLanguage = viewModel::setAppLanguage,
                             onToggleVoice = {
                                 viewModel.setVoiceEnabled(!preferences.voiceEnabled)
                             },
                             onOpenScan = {
                                 viewModel.resetToLiveCamera()
                                 navController.navigate(AppRoutes.SCAN)
+                            },
+                            onOpenHistory = {
+                                navController.navigate(AppRoutes.HISTORY)
                             },
                             onOpenLearning = {
                                 navController.navigate(AppRoutes.LEARNING)
@@ -118,16 +285,45 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    composable(AppRoutes.HISTORY) {
+                        ScanHistoryScreen(
+                            historyEntries = scanHistory,
+                            appLanguage = preferences.appLanguage,
+                            onToggleFavorite = viewModel::toggleHistoryFavorite,
+                            onSpeakEntry = viewModel::speakHistoryEntry,
+                            onDeleteEntry = viewModel::deleteHistoryEntry,
+                            onClearAll = viewModel::clearScanHistory,
+                            onOpenScan = {
+                                viewModel.resetToLiveCamera()
+                                navController.navigate(AppRoutes.SCAN)
+                            },
+                            onBack = {
+                                viewModel.stopSpeaking()
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+
                     composable(AppRoutes.SCAN) {
                         ScanColorScreen(
                             scanState = scanState,
                             visionProfile = preferences.visionProfile,
                             cameraVisionMode = preferences.cameraVisionMode,
                             severityLevel = preferences.severityLevel,
+                            highlightTargetColor = highlightTargetColor,
+                            appLanguage = preferences.appLanguage,
+                            selectedFruit = selectedFruit,
+                            onSelectFruit = viewModel::selectFruit,
+                            dualCompareState = dualCompareState,
+                            onToggleCompareMode = viewModel::toggleCompareMode,
+                            onSelectComparePoint = viewModel::setCompareActivePoint,
+                            onSpeakComparison = viewModel::speakDualComparison,
+                            volumeCameraEvents = viewModel.volumeCameraEvents,
                             hapticEnabled = preferences.hapticEnabled,
                             onPlayHaptic = viewModel::playHaptic,
                             onSetCameraVisionMode = viewModel::setCameraVisionMode,
                             onSetSeverityLevel = viewModel::setSeverityLevel,
+                            onSelectHighlightColor = viewModel::setHighlightTargetColor,
                             onSetVisionProfile = viewModel::setVisionProfile,
                             onBitmapCaptured = { bitmap, nx, ny ->
                                 viewModel.onBitmapCaptured(bitmap, nx, ny)
@@ -153,6 +349,11 @@ class MainActivity : ComponentActivity() {
                             visionProfile = preferences.visionProfile,
                             cameraVisionMode = preferences.cameraVisionMode,
                             severityLevel = preferences.severityLevel,
+                            highlightTargetColor = highlightTargetColor,
+                            appLanguage = preferences.appLanguage,
+                            selectedFruit = selectedFruit,
+                            onSelectFruit = viewModel::selectFruit,
+                            onSelectHighlightColor = viewModel::setHighlightTargetColor,
                             onSetCameraVisionMode = viewModel::setCameraVisionMode,
                             onSetSeverityLevel = viewModel::setSeverityLevel,
                             voiceEnabled = preferences.voiceEnabled,
@@ -161,6 +362,7 @@ class MainActivity : ComponentActivity() {
                             ttsStatusNote = ttsStatusNote,
                             resolveAssetStatus = viewModel::getOfficialSymbolStatus,
                             onSpeakResult = { viewModel.speakAnalysisResult() },
+                            onSpeakRipeness = { viewModel.speakFruitRipeness() },
                             onStopSpeaking = viewModel::stopSpeaking,
                             onToggleVoiceEnabled = {
                                 viewModel.setVoiceEnabled(!preferences.voiceEnabled)
@@ -186,6 +388,7 @@ class MainActivity : ComponentActivity() {
                             onRecordMatchingScore = viewModel::recordMatchingScore,
                             onRecordQuizResult = viewModel::recordQuizResult,
                             onSpeakText = viewModel::speakText,
+                            onSpeakBilingual = viewModel::speakBilingualText,
                             onBack = {
                                 viewModel.stopSpeaking()
                                 navController.popBackStack()
@@ -201,6 +404,7 @@ class MainActivity : ComponentActivity() {
                             onSetThemeOverride = viewModel::setThemeProfileOverride,
                             onSetSeverityLevel = viewModel::setSeverityLevel,
                             onSpeakText = viewModel::speakText,
+                            onSpeakBilingual = viewModel::speakBilingualText,
                             onBack = {
                                 viewModel.stopSpeaking()
                                 navController.popBackStack()
@@ -217,6 +421,7 @@ class MainActivity : ComponentActivity() {
                             onSetAutoSpeakResult = viewModel::setAutoSpeakResult,
                             onSetSpeechRate = viewModel::setSpeechRate,
                             onSetFontScale = viewModel::setFontScale,
+                            onSelectAppLanguage = viewModel::setAppLanguage,
                             onSetConfusionAlertEnabled = viewModel::setConfusionAlertEnabled,
                             onSetHapticEnabled = viewModel::setHapticEnabled,
                             updateState = updateState,
@@ -230,7 +435,10 @@ class MainActivity : ComponentActivity() {
                                 navController.navigate(AppRoutes.ONBOARDING)
                             },
                             onTestThaiVoice = {
-                                viewModel.speakText("สวัสดีครับ นี่คือเสียงทดสอบจากแอป ColorMate AI สำหรับช่วยอ่านสีภาษาไทย")
+                                viewModel.speakBilingualText(
+                                    "สวัสดีครับ นี่คือเสียงทดสอบภาษาไทยจากแอป ColorMate AI",
+                                    "Hello, this is a voice test from ColorMate AI."
+                                )
                             },
                             onBack = {
                                 viewModel.stopSpeaking()
@@ -238,8 +446,5 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                }
-            }
-        }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,22 +17,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,12 +46,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.UserPreferences
+import com.example.model.AppLanguage
 import com.example.ui.components.AppUpdateSection
 import com.example.ui.components.ColorAddLicenseGuideDialog
+import com.example.ui.components.ExpandableSectionCard
+import com.example.ui.components.FitSingleLineText
+import com.example.ui.components.LanguageSegmentedRow
 import com.example.ui.components.ScreenTopBar
+import com.example.ui.theme.LocalAdaptiveWindowLayout
 import com.example.viewmodel.UpdateCheckUiState
 import kotlin.math.abs
 
@@ -65,6 +75,7 @@ fun SettingsScreen(
     onSetAutoSpeakResult: (Boolean) -> Unit,
     onSetSpeechRate: (Float) -> Unit,
     onSetFontScale: (Float) -> Unit,
+    onSelectAppLanguage: (AppLanguage) -> Unit = {},
     onSetConfusionAlertEnabled: (Boolean) -> Unit,
     onSetHapticEnabled: (Boolean) -> Unit = {},
     updateState: UpdateCheckUiState = UpdateCheckUiState.Idle,
@@ -77,12 +88,16 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     var showColorAddDialog by remember { mutableStateOf(false) }
+    var updateSectionExpanded by remember { mutableStateOf(false) }
+    val effectiveUpdateExpanded = updateSectionExpanded || updateState !is UpdateCheckUiState.Idle
+    val lang = preferences.appLanguage
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
 
     val fontOptions = listOf(
-        0.85f to "เล็ก",
-        1.0f to "ปกติ",
-        1.2f to "ใหญ่",
-        1.4f to "ใหญ่มาก"
+        0.85f to "เล็ก" to "XS",
+        1.0f to "ปกติ" to "M",
+        1.2f to "ใหญ่" to "L",
+        1.4f to "ใหญ่มาก" to "XL"
     )
 
     Column(
@@ -93,304 +108,326 @@ fun SettingsScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ScreenTopBar(
-            titleTh = "ตั้งค่าแอปพลิเคชัน",
-            subtitleEn = "Voice, Typography & Accessibility",
+            titleTh = lang.pickPrimary("ตั้งค่าแอปพลิเคชัน", "App Settings"),
+            subtitleEn = lang.pickSecondaryOrNull("ภาษา เสียง ตัวอักษร และการแจ้งเตือน", "Language, Voice & Accessibility"),
             onBack = onBack
         )
 
         Column(
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .widthIn(max = adaptiveWindow.contentMaxWidth)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = if (adaptiveWindow.isMediumOrExpanded) 24.dp else 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Vision Profile Shortcut
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            val languageVoiceSection: @Composable () -> Unit = {
+                // 1. Language & Voice Assistant
+            ExpandableSectionCard(
+                title = lang.pickPrimary("ภาษาและเสียงอ่าน", "Language & Voice"),
+                subtitle = lang.pick(
+                    "เลือกภาษาไทย / อังกฤษ และความเร็วเสียง",
+                    "Thai / English text & voice readout"
+                ),
+                summaryBadge = lang.shortBadge,
+                icon = Icons.Rounded.Translate,
+                initiallyExpanded = false,
+                headerTestTag = "settings_section_language_voice"
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            text = "โปรไฟล์การมองเห็นสี",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                    Text(
-                        text = "ใช้งานอยู่: ${preferences.visionProfile.titleTh}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    OutlinedButton(
-                        onClick = onOpenColorAlertSettings,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_open_color_alert")
-                    ) {
-                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("เปลี่ยนโปรไฟล์การมองเห็นสี")
-                    }
-                    OutlinedButton(
-                        onClick = onReopenVisionSetup,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_reopen_onboarding")
-                    ) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("เปิดหน้าเลือกโปรไฟล์และธีมสีเริ่มต้น")
-                    }
-                }
-            }
+                Text(
+                    text = lang.pick("ภาษาการแสดงผลและเสียงพูด", "Display & Voice Language"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                LanguageSegmentedRow(
+                    selectedLanguage = lang,
+                    onSelectLanguage = onSelectAppLanguage,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-            // App Update Checker (GitHub Releases)
-            AppUpdateSection(
-                savedGithubRepo = preferences.githubRepo,
-                updateState = updateState,
-                onCheckLatestUpdate = onCheckLatestUpdate,
-                onSaveGithubRepo = onSaveGithubRepo,
-                onDismissUpdateDialog = onDismissUpdateDialog
-            )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
-            // Voice Assistant Settings
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            text = "ระบบเสียงอ่านภาษาไทย (Voice Assistant)",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("เปิดใช้งานเสียงอ่าน", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "ใช้เสียงภาษาไทยอ่านชื่อสีและคำอธิบาย",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = preferences.voiceEnabled,
-                            onCheckedChange = onSetVoiceEnabled,
-                            modifier = Modifier.testTag("settings_voice_switch")
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("อ่านผลลัพธ์อัตโนมัติ", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "พูดผลทันทีเมื่อวิเคราะห์ภาพเสร็จ",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = preferences.autoSpeakResult,
-                            onCheckedChange = onSetAutoSpeakResult,
-                            enabled = preferences.voiceEnabled,
-                            modifier = Modifier.testTag("settings_autospeak_switch")
-                        )
-                    }
-
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("ความเร็วในการพูด", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                text = String.format("%.1fx", preferences.speechRate),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Slider(
-                            value = preferences.speechRate,
-                            onValueChange = onSetSpeechRate,
-                            valueRange = 0.6f..1.6f,
-                            steps = 9,
-                            enabled = preferences.voiceEnabled,
-                            modifier = Modifier.testTag("settings_speech_rate_slider")
-                        )
-                    }
-
-                    if (!ttsStatusNote.isNullOrBlank()) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Text(
-                                text = ttsStatusNote,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = onTestThaiVoice,
-                        enabled = preferences.voiceEnabled,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_test_voice_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("ทดสอบเสียงภาษาไทย")
-                    }
-                }
-            }
-
-            // Font Size Settings
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.FormatSize, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("ขนาดตัวอักษร", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        fontOptions.forEach { (scale, label) ->
-                            val isSelected = abs(preferences.fontScale - scale) < 0.05f
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onSetFontScale(scale) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FormatSize,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                label = { Text(label) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("font_scale_${label}")
-                            )
-                        }
-                    }
-                    Text(
-                        text = "ตัวอย่างข้อความ: ColorMate AI ช่วยให้อ่านสีได้ง่ายและชัดเจน",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // Confusion Alert Toggle
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            lang.pickPrimary("เปิดใช้งานเสียงอ่าน", "Voice Readout"),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            lang.pick("อ่านชื่อสีและความสุกผลไม้ด้วยเสียง", "Speak color names and fruit ripeness"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Switch(
+                        checked = preferences.voiceEnabled,
+                        onCheckedChange = onSetVoiceEnabled,
+                        modifier = Modifier.testTag("settings_voice_switch")
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            lang.pickPrimary("อ่านผลลัพธ์อัตโนมัติ", "Auto-Speak Result"),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            lang.pick("พูดผลทันทีเมื่อวิเคราะห์ภาพเสร็จ", "Read aloud right after analysis"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Switch(
+                        checked = preferences.autoSpeakResult,
+                        onCheckedChange = onSetAutoSpeakResult,
+                        enabled = preferences.voiceEnabled,
+                        modifier = Modifier.testTag("settings_autospeak_switch")
+                    )
+                }
+
+                Column {
                     Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Column {
-                            Text("แจ้งเตือนคู่สีเสี่ยงสับสน", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "แสดงคำเตือนเมื่อพบคู่สีเสี่ยงในภาพ",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Text(
+                            lang.pickPrimary("ความเร็วในการพูด", "Speech Rate"),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = String.format("%.1fx", preferences.speechRate),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = preferences.speechRate,
+                        onValueChange = onSetSpeechRate,
+                        valueRange = 0.6f..1.6f,
+                        steps = 9,
+                        enabled = preferences.voiceEnabled,
+                        modifier = Modifier.testTag("settings_speech_rate_slider")
+                    )
+                }
+
+                if (!ttsStatusNote.isNullOrBlank()) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = ttsStatusNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onTestThaiVoice,
+                    enabled = preferences.voiceEnabled,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("settings_test_voice_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FitSingleLineText(
+                        text = lang.pickPrimary(
+                            "ทดสอบเสียง (${lang.shortBadge})",
+                            "Test Voice (${lang.shortBadge})"
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 11.sp
+                    )
+                }
+            }
+            }
+
+            val visionDisplaySection: @Composable () -> Unit = {
+                // 2. Vision Profile & Typography
+            ExpandableSectionCard(
+                title = lang.pickPrimary("โปรไฟล์สีและขนาดอักษร", "Vision Profile & Font Size"),
+                subtitle = lang.pickPrimary(preferences.visionProfile.titleTh, preferences.visionProfile.titleEn),
+                summaryBadge = preferences.visionProfile.titleEn,
+                icon = Icons.Rounded.Visibility,
+                initiallyExpanded = false,
+                headerTestTag = "settings_section_display"
+            ) {
+                OutlinedButton(
+                    onClick = onOpenColorAlertSettings,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("settings_open_color_alert")
+                ) {
+                    Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FitSingleLineText(
+                        text = lang.pickPrimary("เปลี่ยนโปรไฟล์การมองเห็นสี", "Change Vision Profile"),
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 10.5.sp,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+                OutlinedButton(
+                    onClick = onReopenVisionSetup,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("settings_reopen_onboarding")
+                ) {
+                    Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FitSingleLineText(
+                        text = lang.pickPrimary("เปิดหน้าเลือกโปรไฟล์และธีมสีเริ่มต้น", "Reopen Profile & Theme Setup"),
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 10.sp,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+                Text(
+                    text = lang.pickPrimary("ขนาดตัวอักษร", "Text Size"),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    fontOptions.forEach { (pair, enLabel) ->
+                        val (scale, thLabel) = pair
+                        val displayLabel = lang.pickPrimary(thLabel, enLabel)
+                        val isSelected = abs(preferences.fontScale - scale) < 0.05f
+                        Surface(
+                            selected = isSelected,
+                            onClick = { onSetFontScale(scale) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            },
+                            contentColor = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }
+                                .testTag("font_scale_${thLabel}")
+                        ) {
+                            FitSingleLineText(
+                                text = displayLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                minFontSize = 9.5.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 10.dp)
                             )
                         }
                     }
+                }
+                Text(
+                    text = lang.pick(
+                        "ตัวอย่าง: ColorMate AI ช่วยให้อ่านสีได้ชัดเจน",
+                        "Preview: ColorMate AI makes color reading effortless"
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            }
+
+            val alertsHapticsSection: @Composable () -> Unit = {
+                // 3. Alerts & Haptics
+            ExpandableSectionCard(
+                title = lang.pickPrimary("การแจ้งเตือนและการสั่น", "Alerts & Haptic Feedback"),
+                subtitle = lang.pick(
+                    "เตือนคู่สีสับสน และการสั่นยืนยันการสแกน",
+                    "Confusion alerts & tactile vibration"
+                ),
+                summaryBadge = if (preferences.hapticEnabled) "ON" else "OFF",
+                icon = Icons.Rounded.NotificationsActive,
+                initiallyExpanded = false,
+                headerTestTag = "settings_section_alerts"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        FitSingleLineText(
+                            text = lang.pickPrimary("แจ้งเตือนคู่สีเสี่ยงสับสน", "Confusion Pair Alerts"),
+                            style = MaterialTheme.typography.titleSmall,
+                            minFontSize = 11.5.sp
+                        )
+                        Text(
+                            lang.pick("แสดงคำเตือนเมื่อพบคู่สีเสี่ยงในภาพ", "Warn when confusing hues appear together"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Switch(
                         checked = preferences.confusionAlertEnabled,
                         onCheckedChange = onSetConfusionAlertEnabled,
                         modifier = Modifier.testTag("settings_alert_switch")
                     )
                 }
-            }
 
-            // Haptic Feedback Toggle
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Vibration, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Column {
-                            Text("การสั่นตอบสนอง (Haptic Feedback)", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "สั่นยืนยันการถ่ายภาพ การตรวจจับสี และการเลื่อนเป้า",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    Column(modifier = Modifier.weight(1f)) {
+                        FitSingleLineText(
+                            text = lang.pickPrimary("การสั่นตอบสนอง (Haptic)", "Haptic Feedback"),
+                            style = MaterialTheme.typography.titleSmall,
+                            minFontSize = 11.sp
+                        )
+                        Text(
+                            lang.pick("สั่นเฉพาะตอนกดปุ่มและกดถ่ายภาพ", "Vibrate only on button & shutter presses"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Switch(
                         checked = preferences.hapticEnabled,
                         onCheckedChange = onSetHapticEnabled,
@@ -398,80 +435,131 @@ fun SettingsScreen(
                     )
                 }
             }
-
-            // ColorADD Licensed Pack Status
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("ชุดไฟล์สัญลักษณ์ ColorADD®", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        text = if (installedOfficialSymbolsCount > 0) {
-                            "ติดตั้งไฟล์สัญลักษณ์ที่ได้รับอนุญาตแล้ว $installedOfficialSymbolsCount ไฟล์"
-                        } else {
-                            "สถานะ: ยังไม่มีชุดไฟล์สัญลักษณ์อย่างเป็นทางการ (ใช้โหมดแสดงสูตรมาตรฐานและคำอธิบายแทน)"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = { showColorAddDialog = true },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("วิธีเพิ่มไฟล์สัญลักษณ์ที่ได้รับอนุญาต")
-                    }
-                }
             }
 
-            // Privacy & About
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            val updateColorAddSection: @Composable () -> Unit = {
+                // 4. App Update & ColorADD Pack
+            ExpandableSectionCard(
+                title = lang.pickPrimary("อัปเดตแอป & สัญลักษณ์ ColorADD®", "App Update & ColorADD®"),
+                subtitle = lang.pick(
+                    "เช็กเวอร์ชัน GitHub Releases และชุดไฟล์สัญลักษณ์",
+                    "Check GitHub Releases & licensed symbol pack"
+                ),
+                icon = Icons.Rounded.VerifiedUser,
+                expanded = effectiveUpdateExpanded,
+                onToggleExpand = { updateSectionExpanded = it },
+                headerTestTag = "settings_section_update"
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                AppUpdateSection(
+                    savedGithubRepo = preferences.githubRepo,
+                    updateState = updateState,
+                    onCheckLatestUpdate = onCheckLatestUpdate,
+                    onSaveGithubRepo = onSaveGithubRepo,
+                    onDismissUpdateDialog = onDismissUpdateDialog
+                )
+
+                Text(
+                    text = if (installedOfficialSymbolsCount > 0) {
+                        lang.pickPrimary(
+                            "ติดตั้งไฟล์สัญลักษณ์ที่ได้รับอนุญาตแล้ว $installedOfficialSymbolsCount ไฟล์",
+                            "Installed $installedOfficialSymbolsCount licensed ColorADD symbols"
+                        )
+                    } else {
+                        lang.pickPrimary(
+                            "ชุดสัญลักษณ์ ColorADD®: ใช้โหมดสูตรมาตรฐาน",
+                            "ColorADD® Symbols: Standard geometric formula mode"
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = { showColorAddDialog = true },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("ความเป็นส่วนตัวและความปลอดภัย", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        text = "• ไม่เก็บภาพถ่ายของผู้ใช้ถาวรโดยไม่ได้รับอนุญาต\n• ภาพจะถูกส่งวิเคราะห์ออนไลน์ผ่าน Firebase AI Logic (Gemini Vision) เฉพาะเมื่อผู้ใช้กดวิเคราะห์\n• ไม่จัดเก็บ API Key ไว้ในซอร์สโค้ดฝั่งแอป",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("เกี่ยวกับ ColorMate AI", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        text = "ColorMate AI — \"Every Color Has a Meaning\"\nแอปพลิเคชันช่วยเหลือผู้มีภาวะตาบอดสีสำหรับทุกช่วงวัย รองรับการตรวจจับสีจากพิกเซลและ AI พร้อมระบบสัญลักษณ์ ColorADD® และเสียงอ่านภาษาไทย",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FitSingleLineText(
+                        text = lang.pickPrimary("วิธีเพิ่มไฟล์สัญลักษณ์ที่ได้รับอนุญาต", "How to Add Licensed Symbols"),
+                        style = MaterialTheme.typography.labelLarge,
+                        minFontSize = 10.sp,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
+            }
+            }
+
+            val privacyAboutSection: @Composable () -> Unit = {
+                // 5. Privacy & About
+            ExpandableSectionCard(
+                title = lang.pickPrimary("ความเป็นส่วนตัวและเกี่ยวกับแอป", "Privacy & About ColorMate AI"),
+                subtitle = lang.pick("นโยบายข้อมูลภาพถ่ายและข้อมูลแอป", "Photo privacy & app info"),
+                icon = Icons.Rounded.Security,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                initiallyExpanded = false,
+                headerTestTag = "settings_section_privacy"
+            ) {
+                Text(
+                    text = lang.pick(
+                        "• ไม่เก็บภาพถ่ายของผู้ใช้ถาวรโดยไม่ได้รับอนุญาต\n• ภาพจะถูกส่งวิเคราะห์ออนไลน์ผ่าน Firebase AI Logic (Gemini Vision) เฉพาะเมื่อผู้ใช้กดวิเคราะห์\n• ไม่จัดเก็บ API Key ไว้ในซอร์สโค้ดฝั่งแอป",
+                        "• Photos are never permanently stored without consent.\n• Images are analyzed online via Firebase AI Logic only when you tap Analyze.\n• No hardcoded API keys in app source code."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        lang.pickPrimary("เกี่ยวกับ ColorMate AI", "About ColorMate AI"),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+                Text(
+                    text = lang.pick(
+                        "ColorMate AI — \"Every Color Has a Meaning\"\nผู้ช่วยสำหรับผู้มีภาวะตาบอดสี รองรับการตรวจจับสี เช็กความสุกผลไม้ สัญลักษณ์ ColorADD® และเสียงอ่านไทย/อังกฤษ",
+                        "ColorMate AI — \"Every Color Has a Meaning\"\nColor vision accessibility assistant with pixel & AI color recognition, fruit ripeness check, ColorADD® symbols, and Thai/English voice."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            }
+
+            if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        languageVoiceSection()
+                        alertsHapticsSection()
+                        privacyAboutSection()
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        visionDisplaySection()
+                        updateColorAddSection()
+                    }
+                }
+            } else {
+                languageVoiceSection()
+                visionDisplaySection()
+                alertsHapticsSection()
+                updateColorAddSection()
+                privacyAboutSection()
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -479,6 +567,9 @@ fun SettingsScreen(
     }
 
     if (showColorAddDialog) {
-        ColorAddLicenseGuideDialog(onDismiss = { showColorAddDialog = false })
+        ColorAddLicenseGuideDialog(
+            appLanguage = lang,
+            onDismiss = { showColorAddDialog = false }
+        )
     }
 }

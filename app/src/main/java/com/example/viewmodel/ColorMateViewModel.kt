@@ -17,31 +17,43 @@ import com.example.BuildConfig
 import com.example.ai.ColorAnalysisService
 import com.example.ai.GeminiColorAnalyzer
 import com.example.color.ColorAddAssetRepository
+import com.example.color.ColorComparator
+import com.example.color.FruitRipenessAnalyzer
 import com.example.color.OfficialSymbolAssetStatus
 import com.example.color.PixelColorAnalyzer
 import com.example.data.UserPreferences
 import com.example.data.UserPreferencesRepository
+import com.example.data.history.ColorMateDatabase
+import com.example.data.history.ScanHistoryEntity
+import com.example.data.history.ScanHistoryRepository
 import com.example.haptic.AndroidHapticFeedbackPlayer
 import com.example.haptic.HapticFeedbackPlayer
 import com.example.haptic.ScanHapticPattern
+import com.example.model.AppLanguage
 import com.example.model.CameraVisionMode
 import com.example.model.ColorAddMapping
 import com.example.model.ColorAnalysisResult
+import com.example.model.ColorFamily
 import com.example.model.ColorVisionProfile
+import com.example.model.FruitType
 import com.example.model.PixelSampleResult
 import com.example.update.GitHubReleaseChecker
 import com.example.update.GitHubReleaseInfo
 import com.example.update.ReleaseCheckOutcome
 import com.example.update.ReleaseLookupService
 import com.example.voice.ThaiVoiceAssistant
+import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -93,6 +105,19 @@ sealed interface UpdateCheckUiState {
     data class Error(val messageTh: String) : UpdateCheckUiState
 }
 
+enum class VolumeCameraAction {
+    CAPTURE,
+    TOGGLE_FREEZE
+}
+
+data class DualCompareState(
+    val isCompareMode: Boolean = false,
+    val activePointIsB: Boolean = false,
+    val pointBNormX: Float = 0.72f,
+    val pointBNormY: Float = 0.50f,
+    val sampleB: PixelSampleResult? = null
+)
+
 class ColorMateViewModel(
     private val appContext: Context,
     private val colorAnalysisService: ColorAnalysisService,
@@ -100,7 +125,11 @@ class ColorMateViewModel(
     private val voiceAssistant: ThaiVoiceAssistant,
     private val assetRepository: ColorAddAssetRepository,
     private val hapticPlayer: HapticFeedbackPlayer = AndroidHapticFeedbackPlayer(appContext),
-    private val releaseLookupService: ReleaseLookupService = GitHubReleaseChecker()
+    private val releaseLookupService: ReleaseLookupService = GitHubReleaseChecker(),
+    private val scanHistoryRepository: ScanHistoryRepository = ScanHistoryRepository(
+        dao = ColorMateDatabase.getInstance(appContext).scanHistoryDao(),
+        thumbnailDir = File(appContext.filesDir, "scan_thumbs")
+    )
 ) : ViewModel() {
 
     val preferences: StateFlow<UserPreferences> = preferencesRepository.preferencesFlow
@@ -108,6 +137,13 @@ class ColorMateViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = UserPreferences()
+        )
+
+    val scanHistory: StateFlow<List<ScanHistoryEntity>> = scanHistoryRepository.historyFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = emptyList()
         )
 
     private val _scanState = MutableStateFlow<ScanUiState>(ScanUiState.LiveCamera)
@@ -118,6 +154,20 @@ class ColorMateViewModel(
 
     private val _updateState = MutableStateFlow<UpdateCheckUiState>(UpdateCheckUiState.Idle)
     val updateState: StateFlow<UpdateCheckUiState> = _updateState.asStateFlow()
+
+    private val _selectedFruit = MutableStateFlow<FruitType?>(null)
+    val selectedFruit: StateFlow<FruitType?> = _selectedFruit.asStateFlow()
+
+    private val _highlightTargetColor = MutableStateFlow(ColorFamily.RED)
+    val highlightTargetColor: StateFlow<ColorFamily> = _highlightTargetColor.asStateFlow()
+
+    private val _dualCompareState = MutableStateFlow(DualCompareState())
+    val dualCompareState: StateFlow<DualCompareState> = _dualCompareState.asStateFlow()
+
+    private val _volumeCameraEvents = MutableSharedFlow<VolumeCameraAction>(extraBufferCapacity = 4)
+    val volumeCameraEvents: SharedFlow<VolumeCameraAction> = _volumeCameraEvents.asSharedFlow()
+
+    private var lastSavedHistoryId: Long? = null
 
     val isSpeaking: StateFlow<Boolean> = voiceAssistant.isSpeaking
     val isThaiTtsAvailable: StateFlow<Boolean> = voiceAssistant.isThaiAvailable
@@ -136,6 +186,7 @@ class ColorMateViewModel(
     ) {
         val clampedX = initialNormX.coerceIn(0.02f, 0.98f)
         val clampedY = initialNormY.coerceIn(0.02f, 0.98f)
+        _dualCompareState.value = DualCompareState()
         viewModelScope.launch {
             val prepared = withContext(Dispatchers.Default) {
                 scaleBitmapMax(bitmap, 1600)
@@ -143,7 +194,6 @@ class ColorMateViewModel(
             val sample = withContext(Dispatchers.Default) {
                 PixelColorAnalyzer.analyzeBitmapRegion(prepared, clampedX, clampedY)
             }
-            playHaptic(ScanHapticPattern.PHOTO_CAPTURED)
             _scanState.value = ScanUiState.PreviewCaptured(
                 bitmap = prepared,
                 normX = clampedX,
@@ -160,7 +210,6 @@ class ColorMateViewModel(
                     decodeBitmapFromUri(uri)
                 }
                 if (decoded == null) {
-                    playHaptic(ScanHapticPattern.ERROR_ALERT)
                     _scanState.value = ScanUiState.Error(
                         messageTh = "ไม่สามารถอ่านไฟล์รูปภาพที่เลือกได้ กรุณาลองเลือกรูปภาพอื่น"
                     )
@@ -171,7 +220,6 @@ class ColorMateViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load selected gallery image", e)
-                playHaptic(ScanHapticPattern.ERROR_ALERT)
                 _scanState.value = ScanUiState.Error(
                     messageTh = "เกิดข้อผิดพลาดในการเปิดรูปภาพ: ${e.localizedMessage ?: "ไม่ทราบสาเหตุ"}"
                 )
@@ -199,21 +247,93 @@ class ColorMateViewModel(
         }
         val clampedX = normX.coerceIn(0.01f, 0.99f)
         val clampedY = normY.coerceIn(0.01f, 0.99f)
-        // Reuse already-extracted scene palette so tapping or dragging the crosshair is instantaneous
         val updatedSample = PixelColorAnalyzer.analyzeCenterPatchQuick(
             bitmap = preview.bitmap,
             normalizedX = clampedX,
             normalizedY = clampedY,
             distinctColors = preview.pixelSample.imageDistinctColors
         )
-        if (updatedSample.estimatedFamily != preview.pixelSample.estimatedFamily) {
-            playHaptic(ScanHapticPattern.TARGET_TICK)
+
+        val compare = _dualCompareState.value
+        if (compare.isCompareMode && compare.activePointIsB) {
+            _dualCompareState.value = compare.copy(
+                pointBNormX = clampedX,
+                pointBNormY = clampedY,
+                sampleB = updatedSample
+            )
+        } else {
+            _scanState.value = preview.copy(
+                normX = clampedX,
+                normY = clampedY,
+                pixelSample = updatedSample
+            )
         }
-        _scanState.value = preview.copy(
-            normX = clampedX,
-            normY = clampedY,
-            pixelSample = updatedSample
+    }
+
+    fun toggleCompareMode() {
+        val preview = _scanState.value as? ScanUiState.PreviewCaptured ?: return
+        val currentCompare = _dualCompareState.value
+        if (currentCompare.isCompareMode) {
+            _dualCompareState.value = DualCompareState()
+            return
+        }
+        val bx = if (preview.normX < 0.5f) 0.75f else 0.25f
+        val by = preview.normY
+        val sampleB = PixelColorAnalyzer.analyzeCenterPatchQuick(
+            bitmap = preview.bitmap,
+            normalizedX = bx,
+            normalizedY = by,
+            distinctColors = preview.pixelSample.imageDistinctColors
         )
+        _dualCompareState.value = DualCompareState(
+            isCompareMode = true,
+            activePointIsB = true,
+            pointBNormX = bx,
+            pointBNormY = by,
+            sampleB = sampleB
+        )
+    }
+
+    fun setCompareActivePoint(isPointB: Boolean) {
+        val currentCompare = _dualCompareState.value
+        if (!currentCompare.isCompareMode) return
+        _dualCompareState.value = currentCompare.copy(activePointIsB = isPointB)
+    }
+
+    fun speakDualComparison() {
+        val preview = _scanState.value as? ScanUiState.PreviewCaptured ?: return
+        val sampleB = _dualCompareState.value.sampleB ?: return
+        val prefs = preferences.value
+        val comparison = ColorComparator.compare(preview.pixelSample, sampleB, prefs.visionProfile)
+        val thText = buildString {
+            append(comparison.summaryTh)
+            comparison.riskWarningTh?.let {
+                append(" ")
+                append(it)
+            }
+        }
+        val enText = buildString {
+            append(comparison.summaryEn)
+            comparison.riskWarningEn?.let {
+                append(" ")
+                append(it)
+            }
+        }
+        voiceAssistant.speakBilingual(
+            thaiText = thText,
+            englishText = enText,
+            speechRate = prefs.speechRate,
+            language = prefs.appLanguage
+        )
+    }
+
+    fun setHighlightTargetColor(family: ColorFamily) {
+        _highlightTargetColor.value = family
+    }
+
+    fun dispatchVolumeCameraAction(action: VolumeCameraAction): Boolean {
+        if (_scanState.value !is ScanUiState.LiveCamera) return false
+        return _volumeCameraEvents.tryEmit(action)
     }
 
     fun updateResultSamplePoint(normX: Float, normY: Float) {
@@ -232,7 +352,8 @@ class ColorMateViewModel(
         val updatedResult = PixelColorAnalyzer.buildLocalColorAnalysisResult(
             pixelSample = updatedSample,
             visionProfile = currentPrefs.visionProfile,
-            confusionAlertEnabled = currentPrefs.confusionAlertEnabled
+            confusionAlertEnabled = currentPrefs.confusionAlertEnabled,
+            selectedFruit = _selectedFruit.value
         )
         _resultState.value = ready.copy(
             normX = clampedX,
@@ -246,6 +367,50 @@ class ColorMateViewModel(
                 normY = clampedY,
                 pixelSample = updatedSample
             )
+        }
+    }
+
+    fun selectFruit(fruit: FruitType?) {
+        _selectedFruit.value = fruit
+        val ready = _resultState.value as? ResultUiState.Ready ?: return
+        val activeResult = ready.result
+        val updatedRipeness = fruit?.let { selected ->
+            FruitRipenessAnalyzer.evaluateByColor(
+                fruitType = selected,
+                family = activeResult.colorFamily,
+                shade = activeResult.shadeIntensity,
+                detectedColorTh = activeResult.colorNameTh,
+                detectedColorEn = activeResult.colorNameEn,
+                isManualSelection = true
+            )
+        }
+        val updatedResult = activeResult.copy(
+            objectNameTh = fruit?.nameTh ?: activeResult.objectNameTh,
+            objectNameEn = fruit?.nameEn ?: activeResult.objectNameEn,
+            fruitRipeness = updatedRipeness
+        )
+        _resultState.value = ready.copy(result = updatedResult)
+        val savedId = lastSavedHistoryId
+        if (savedId != null) {
+            val visionProf = preferences.value.visionProfile
+            val existingEntry = scanHistory.value.firstOrNull { it.id == savedId }
+            viewModelScope.launch {
+                runCatching {
+                    val entity = ScanHistoryEntity.fromResult(
+                        result = updatedResult,
+                        visionProfile = visionProf,
+                        timestampMillis = existingEntry?.timestampMillis ?: System.currentTimeMillis(),
+                        thumbnailPath = existingEntry?.thumbnailPath,
+                        isFavorite = existingEntry?.isFavorite ?: false
+                    ).copy(id = savedId)
+                    scanHistoryRepository.insertEntity(entity)
+                }.onFailure { err ->
+                    Log.w(TAG, "Failed updating saved history entry with fruit selection", err)
+                }
+            }
+        }
+        if (updatedRipeness != null && preferences.value.voiceEnabled) {
+            speakFruitRipeness(updatedRipeness)
         }
     }
 
@@ -264,11 +429,13 @@ class ColorMateViewModel(
         }
 
         val currentPrefs = preferences.value
+        val activeFruit = _selectedFruit.value
         if (!isNetworkConnected()) {
             val localResult = PixelColorAnalyzer.buildLocalColorAnalysisResult(
                 pixelSample = pixelSample,
                 visionProfile = currentPrefs.visionProfile,
-                confusionAlertEnabled = currentPrefs.confusionAlertEnabled
+                confusionAlertEnabled = currentPrefs.confusionAlertEnabled,
+                selectedFruit = activeFruit
             )
             emitAnalysisReady(bitmap, normX, normY, pixelSample, localResult, currentPrefs, onSuccessNavigateToResult)
             return
@@ -277,7 +444,7 @@ class ColorMateViewModel(
         _scanState.value = ScanUiState.Analyzing(bitmap, normX, normY, pixelSample)
 
         viewModelScope.launch {
-            val result = try {
+            val rawResult = try {
                 colorAnalysisService.analyzeColor(
                     bitmap = bitmap,
                     normalizedX = normX,
@@ -293,7 +460,8 @@ class ColorMateViewModel(
                         PixelColorAnalyzer.buildLocalColorAnalysisResult(
                             pixelSample = pixelSample,
                             visionProfile = currentPrefs.visionProfile,
-                            confusionAlertEnabled = currentPrefs.confusionAlertEnabled
+                            confusionAlertEnabled = currentPrefs.confusionAlertEnabled,
+                            selectedFruit = activeFruit
                         )
                     }
                 } else {
@@ -305,12 +473,28 @@ class ColorMateViewModel(
                     PixelColorAnalyzer.buildLocalColorAnalysisResult(
                         pixelSample = pixelSample,
                         visionProfile = currentPrefs.visionProfile,
-                        confusionAlertEnabled = currentPrefs.confusionAlertEnabled
+                        confusionAlertEnabled = currentPrefs.confusionAlertEnabled,
+                        selectedFruit = activeFruit
                     )
                 }
             }
 
-            emitAnalysisReady(bitmap, normX, normY, pixelSample, result, currentPrefs, onSuccessNavigateToResult)
+            // If the user explicitly chose a fruit before analyzing, ensure ripeness matches that fruit
+            val finalResult = if (activeFruit != null) {
+                rawResult.copy(
+                    objectNameTh = activeFruit.nameTh,
+                    objectNameEn = activeFruit.nameEn,
+                    fruitRipeness = FruitRipenessAnalyzer.evaluate(
+                        fruitType = activeFruit,
+                        pixelSample = pixelSample,
+                        isManualSelection = true
+                    )
+                )
+            } else {
+                rawResult
+            }
+
+            emitAnalysisReady(bitmap, normX, normY, pixelSample, finalResult, currentPrefs, onSuccessNavigateToResult)
         }
     }
 
@@ -330,13 +514,19 @@ class ColorMateViewModel(
             result = result
         )
         _scanState.value = ScanUiState.PreviewCaptured(bitmap, normX, normY, pixelSample)
-        playHaptic(
-            if (result.confusionWarning != null || result.isLowConfidence) {
-                ScanHapticPattern.COLOR_WARNING_DETECTED
-            } else {
-                ScanHapticPattern.COLOR_DETECTED
+        viewModelScope.launch {
+            runCatching {
+                lastSavedHistoryId = scanHistoryRepository.saveScanResult(
+                    result = result,
+                    visionProfile = currentPrefs.visionProfile,
+                    sourceBitmap = bitmap,
+                    normX = normX,
+                    normY = normY
+                )
+            }.onFailure { err ->
+                Log.w(TAG, "Failed saving scan result to Room history", err)
             }
-        )
+        }
         if (currentPrefs.voiceEnabled && currentPrefs.autoSpeakResult) {
             speakAnalysisResult(result, currentPrefs.speechRate)
         }
@@ -345,36 +535,112 @@ class ColorMateViewModel(
 
     fun resetToLiveCamera() {
         voiceAssistant.stop()
+        _dualCompareState.value = DualCompareState()
         _scanState.value = ScanUiState.LiveCamera
     }
 
     fun speakAnalysisResult(
         result: ColorAnalysisResult? = (_resultState.value as? ResultUiState.Ready)?.result,
-        speechRate: Float = preferences.value.speechRate
+        speechRate: Float = preferences.value.speechRate,
+        language: AppLanguage = preferences.value.appLanguage
     ) {
         if (result == null) return
-        val sb = StringBuilder()
-        sb.append("ตรวจพบ${result.objectNameTh} มี${result.colorNameTh} ")
-        sb.append("${result.shadeDescriptionTh} ")
-        sb.append("สัญลักษณ์ ColorADD ใช้สูตร ${result.colorAddMapping.formulaExpression} ")
-        sb.append("${result.colorAddMapping.descriptionTh} ")
-        if (result.isLowConfidence) {
-            sb.append("คำเตือน ความมั่นใจต่ำ ผลลัพธ์อาจคลาดเคลื่อน แนะนำให้ถ่ายภาพใหม่ในที่แสงสว่างเพียงพอ ")
+        val sbTh = StringBuilder().apply {
+            append("ตรวจพบ${result.objectNameTh} มี${result.colorNameTh} ")
+            append("${result.shadeDescriptionTh} ")
+            result.fruitRipeness?.let { ripeness ->
+                append("ความสุกผลไม้: ${ripeness.fruitNameTh} ตรวจจับ${ripeness.detectedColorTh} สถานะ ${ripeness.stage.labelTh} ${ripeness.adviceTh} ")
+            }
+            append("สัญลักษณ์ ColorADD ใช้สูตร ${result.colorAddMapping.formulaExpression} ")
+            append("${result.colorAddMapping.descriptionTh} ")
+            if (result.isLowConfidence) {
+                append("คำเตือน ความมั่นใจต่ำ ผลลัพธ์อาจคลาดเคลื่อน แนะนำให้ถ่ายภาพใหม่ในที่แสงสว่างเพียงพอ ")
+            }
+            result.confusionWarning?.let { warning ->
+                append(warning.warningMessageTh)
+            }
         }
-        result.confusionWarning?.let { warning ->
-            sb.append(warning.warningMessageTh)
+
+        val sbEn = StringBuilder().apply {
+            append("Detected ${result.objectNameEn}, color ${result.colorNameEn}, ${result.shadeDescriptionEn}. ")
+            result.fruitRipeness?.let { ripeness ->
+                append("Fruit ripeness: ${ripeness.fruitNameEn}, detected ${ripeness.detectedColorEn}, status ${ripeness.stage.labelEn}. ${ripeness.adviceEn} ")
+            }
+            append("ColorADD symbol formula ${result.colorAddMapping.formulaExpression}, ${result.colorAddMapping.descriptionEn}. ")
+            if (result.isLowConfidence) {
+                append("Warning: low confidence, please retake in brighter lighting. ")
+            }
+            result.confusionWarning?.let { warning ->
+                if (warning.warningMessageEn.isNotBlank()) append(warning.warningMessageEn)
+            }
         }
-        voiceAssistant.speak(sb.toString(), speechRate)
+
+        voiceAssistant.speakBilingual(
+            thaiText = sbTh.toString(),
+            englishText = sbEn.toString(),
+            speechRate = speechRate,
+            language = language
+        )
+    }
+
+    fun speakFruitRipeness(
+        ripeness: com.example.model.FruitRipenessAssessment? = (_resultState.value as? ResultUiState.Ready)?.result?.fruitRipeness
+    ) {
+        if (ripeness == null) return
+        val prefs = preferences.value
+        val th = "${ripeness.fruitNameTh} ตรวจจับ${ripeness.detectedColorTh} สถานะ ${ripeness.stage.labelTh} ${ripeness.adviceTh}"
+        val en = "${ripeness.fruitNameEn}, detected ${ripeness.detectedColorEn}, ${ripeness.stage.labelEn}. ${ripeness.adviceEn}"
+        voiceAssistant.speakBilingual(th, en, prefs.speechRate, prefs.appLanguage)
     }
 
     fun speakConfusionWarningOnly() {
         val ready = _resultState.value as? ResultUiState.Ready ?: return
         val warning = ready.result.confusionWarning ?: return
-        voiceAssistant.speak(warning.warningMessageTh, preferences.value.speechRate)
+        val prefs = preferences.value
+        voiceAssistant.speakBilingual(
+            thaiText = warning.warningMessageTh,
+            englishText = warning.warningMessageEn.ifBlank { warning.warningMessageTh },
+            speechRate = prefs.speechRate,
+            language = prefs.appLanguage
+        )
     }
 
     fun speakText(text: String) {
-        voiceAssistant.speak(text, preferences.value.speechRate)
+        voiceAssistant.speak(text, preferences.value.speechRate, preferences.value.appLanguage)
+    }
+
+    fun speakBilingualText(thaiText: String, englishText: String) {
+        val prefs = preferences.value
+        voiceAssistant.speakBilingual(thaiText, englishText, prefs.speechRate, prefs.appLanguage)
+    }
+
+    fun speakHistoryEntry(entry: ScanHistoryEntity) {
+        val reconstructed = entry.toColorAnalysisResult()
+        speakAnalysisResult(
+            result = reconstructed,
+            speechRate = preferences.value.speechRate,
+            language = preferences.value.appLanguage
+        )
+    }
+
+    fun toggleHistoryFavorite(id: Long, isFavorite: Boolean) {
+        viewModelScope.launch {
+            scanHistoryRepository.setFavorite(id, isFavorite)
+        }
+    }
+
+    fun deleteHistoryEntry(id: Long) {
+        if (lastSavedHistoryId == id) lastSavedHistoryId = null
+        viewModelScope.launch {
+            scanHistoryRepository.deleteEntry(id)
+        }
+    }
+
+    fun clearScanHistory() {
+        lastSavedHistoryId = null
+        viewModelScope.launch {
+            scanHistoryRepository.clearHistory()
+        }
     }
 
     fun stopSpeaking() {
@@ -431,6 +697,10 @@ class ColorMateViewModel(
 
     fun setFontScale(scale: Float) {
         viewModelScope.launch { preferencesRepository.setFontScale(scale) }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch { preferencesRepository.setAppLanguage(language) }
     }
 
     fun setConfusionAlertEnabled(enabled: Boolean) {

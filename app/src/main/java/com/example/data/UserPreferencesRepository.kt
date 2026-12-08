@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.BuildConfig
+import com.example.model.AppLanguage
 import com.example.model.CameraVisionMode
 import com.example.model.ColorVisionProfile
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,7 @@ data class UserPreferences(
     val hapticEnabled: Boolean = true,
     val speechRate: Float = 1.0f,
     val fontScale: Float = 1.0f,
+    val appLanguage: AppLanguage = AppLanguage.THAI,
     val confusionAlertEnabled: Boolean = true,
     val completedLessons: Set<String> = emptySet(),
     val bestMatchingScore: Int = 0,
@@ -59,6 +61,7 @@ class UserPreferencesRepository(private val context: Context) {
         val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
         val SPEECH_RATE = floatPreferencesKey("speech_rate")
         val FONT_SCALE = floatPreferencesKey("font_scale")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
         val CONFUSION_ALERT_ENABLED = booleanPreferencesKey("confusion_alert_enabled")
         val COMPLETED_LESSONS = stringSetPreferencesKey("completed_lessons")
         val BEST_MATCHING_SCORE = intPreferencesKey("best_matching_score")
@@ -91,6 +94,7 @@ class UserPreferencesRepository(private val context: Context) {
             hapticEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
             speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.6f, 1.6f),
             fontScale = (prefs[Keys.FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.4f),
+            appLanguage = AppLanguage.fromId(prefs[Keys.APP_LANGUAGE]),
             confusionAlertEnabled = prefs[Keys.CONFUSION_ALERT_ENABLED] ?: true,
             completedLessons = prefs[Keys.COMPLETED_LESSONS] ?: emptySet(),
             bestMatchingScore = prefs[Keys.BEST_MATCHING_SCORE] ?: 0,
@@ -167,6 +171,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setFontScale(scale: Float) {
         context.colorMateDataStore.edit { it[Keys.FONT_SCALE] = scale.coerceIn(0.85f, 1.4f) }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.colorMateDataStore.edit { it[Keys.APP_LANGUAGE] = language.id }
     }
 
     suspend fun setConfusionAlertEnabled(enabled: Boolean) {

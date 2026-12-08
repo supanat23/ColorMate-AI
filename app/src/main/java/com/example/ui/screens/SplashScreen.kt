@@ -62,18 +62,26 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.AppLanguage
 import com.example.ui.components.ColorAddGraphicSymbol
+import com.example.ui.components.FitSingleLineText
+import com.example.ui.components.LanguageSegmentedRow
 import com.example.ui.theme.LocalAdaptiveColors
+import com.example.ui.theme.LocalAdaptiveWindowLayout
 import com.example.ui.theme.PureWhiteSurface
 
 @Composable
 fun SplashScreen(
+    appLanguage: AppLanguage = AppLanguage.THAI,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onNavigateToHome: () -> Unit
 ) {
     val scaleAnim = remember { Animatable(0.9f) }
     val alphaAnim = remember { Animatable(0f) }
     val adaptiveColors = LocalAdaptiveColors.current
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
 
     // Smooth entrance only — stays on this welcome screen until the user explicitly taps the CTA button.
     LaunchedEffect(Unit) {
@@ -92,6 +100,278 @@ fun SplashScreen(
     val primaryContainer = adaptiveColors.primaryContainer
     val secondaryContainer = adaptiveColors.secondaryContainer
     val tertiaryContainer = adaptiveColors.tertiaryContainer
+
+    val brandHeroContent: @Composable () -> Unit = {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .alpha(alphaAnim.value)
+                .scale(scaleAnim.value)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    FitSingleLineText(
+                        text = appLanguage.pickPrimary(
+                            "ผู้ช่วยเพื่อการมองเห็นสีที่เข้าถึงได้",
+                            "Accessible Color Vision & Ripeness Aid"
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        minFontSize = 10.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            LanguageSegmentedRow(
+                selectedLanguage = appLanguage,
+                onSelectLanguage = onSelectLanguage,
+                compact = true
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(if (adaptiveWindow.isTwoColumnLandscapeOrTablet) 168.dp else 148.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f))
+                    .border(
+                        width = 1.5.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                        shape = CircleShape
+                    )
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = PureWhiteSurface,
+                    shadowElevation = 8.dp,
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier.size(if (adaptiveWindow.isTwoColumnLandscapeOrTablet) 144.dp else 128.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_splash_emblem),
+                        contentDescription = "โลโก้ ColorMate AI สัญลักษณ์การมองเห็นสีและ AI",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FitSingleLineText(
+                    text = "ColorMate AI",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.ExtraBold,
+                    minFontSize = 22.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+            ) {
+                FitSingleLineText(
+                    text = "Every Color Has a Meaning",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.Bold,
+                    minFontSize = 10.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = appLanguage.pick(
+                    "วิเคราะห์สีจากกล้อง พร้อมสัญลักษณ์ ColorADD ตรวจความสุกผลไม้ และเสียงอ่านไทย–อังกฤษ",
+                    "Smart camera color analysis with ColorADD symbols, fruit ripeness check, and Thai & English voice"
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+        }
+    }
+
+    val highlightsCard: @Composable () -> Unit = {
+        Card(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                WelcomeFeatureRow(
+                    icon = Icons.Rounded.CameraAlt,
+                    title = appLanguage.pickPrimary(
+                        "สแกนสีแม่นยำ & ตรวจความสุกผลไม้",
+                        "Color Scan & Fruit Ripeness"
+                    ),
+                    subtitle = appLanguage.pick(
+                        "ตรวจจับสีจริง ล็อกจุด และบอกความสุกผลไม้ตามสี",
+                        "Live pixel sampling, target lock, and fruit ripeness by color"
+                    )
+                )
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ColorAddGraphicSymbol(colorKey = "red", size = 16.dp)
+                            ColorAddGraphicSymbol(colorKey = "yellow", size = 16.dp)
+                            ColorAddGraphicSymbol(colorKey = "blue", size = 16.dp)
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        FitSingleLineText(
+                            text = appLanguage.pickPrimary(
+                                "สัญลักษณ์สากล ColorADD",
+                                "Universal ColorADD Symbols"
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                            minFontSize = 11.sp
+                        )
+                        Text(
+                            text = appLanguage.pick(
+                                "บอกเฉดสีด้วยรูปทรงเรขาคณิต เข้าใจได้แม้ไม่เห็นสี",
+                                "Geometric color codes readable without color vision"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                )
+
+                WelcomeFeatureRow(
+                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                    title = appLanguage.pickPrimary(
+                        "ปรับโทนภาพ & เสียงอ่านไทย–อังกฤษ",
+                        "Vision Aid & Thai–English Voice"
+                    ),
+                    subtitle = appLanguage.pick(
+                        "รองรับ Protan, Deutan, Tritan และขาว-ดำ พร้อมเสียงไทย/อังกฤษ",
+                        "Supports Protan, Deutan, Tritan, Mono & Thai/English voice"
+                    )
+                )
+            }
+        }
+    }
+
+    val startCtaBlock: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Button(
+                onClick = onNavigateToHome,
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .testTag("splash_continue_button")
+            ) {
+                FitSingleLineText(
+                    text = appLanguage.pickPrimary("เริ่มต้นใช้งาน", "Get Started"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    minFontSize = 13.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            FitSingleLineText(
+                text = appLanguage.pickPrimary(
+                    "กดปุ่มด้านบนเพื่อเข้าสู่หน้าหลักและตั้งค่าการมองเห็นสี",
+                    "Tap above to continue and configure your color profile"
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                minFontSize = 9.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -141,251 +421,68 @@ fun SplashScreen(
             )
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(
+        if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(horizontal = 32.dp, vertical = 20.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Row(
                     modifier = Modifier
-                        .alpha(alphaAnim.value)
-                        .scale(scaleAnim.value)
+                        .widthIn(max = 1040.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Top accessibility badge
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Visibility,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "ผู้ช่วยเพื่อการมองเห็นสีที่เข้าถึงได้",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Elevated Emblem with double luminous framing ring
-                    Box(
-                        contentAlignment = Alignment.Center,
+                    Column(
                         modifier = Modifier
-                            .size(148.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f))
-                            .border(
-                                width = 1.5.dp,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                shape = CircleShape
-                            )
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = PureWhiteSurface,
-                            shadowElevation = 8.dp,
-                            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                            modifier = Modifier.size(128.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_splash_emblem),
-                                contentDescription = "โลโก้ ColorMate AI สัญลักษณ์การมองเห็นสีและ AI",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                            )
-                        }
+                        brandHeroContent()
                     }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Title & Tagline
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
-                        Text(
-                            text = "ColorMate AI",
-                            style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-                    ) {
-                        Text(
-                            text = "Every Color Has a Meaning",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "ผู้ช่วยอัจฉริยะวิเคราะห์สีจากกล้องและภาพถ่าย พร้อมสัญลักษณ์ ColorADD และเสียงอ่านภาษาไทย",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // 3 Key Accessibility Highlights Card
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            WelcomeFeatureRow(
-                                icon = Icons.Rounded.CameraAlt,
-                                title = "สแกนสีแม่นยำ & เลือกจุดเอง",
-                                subtitle = "รองรับไฟฉาย ล็อกหน้าจอ และแตะเป้าหลังถ่ายภาพ"
-                            )
-
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                            )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    modifier = Modifier.padding(vertical = 2.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        ColorAddGraphicSymbol(colorKey = "red", size = 16.dp)
-                                        ColorAddGraphicSymbol(colorKey = "yellow", size = 16.dp)
-                                        ColorAddGraphicSymbol(colorKey = "blue", size = 16.dp)
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "สัญลักษณ์สากล ColorADD",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "บอกเฉดสีด้วยรูปทรงเรขาคณิต เข้าใจได้แม้ไม่เห็นสี",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                            )
-
-                            WelcomeFeatureRow(
-                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                                title = "ปรับโทนภาพ & เสียงอ่านไทย",
-                                subtitle = "รองรับ Protan, Deutan, Tritan และขาว-ดำ (ทุกสี)"
-                            )
-                        }
+                        highlightsCard()
+                        startCtaBlock()
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Anchored Bottom Primary CTA (explicit tap required to enter the app)
+        } else {
             Column(
-                modifier = Modifier.widthIn(max = 520.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Button(
-                    onClick = onNavigateToHome,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .testTag("splash_continue_button")
+                        .widthIn(max = 560.dp)
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = "เริ่มต้นใช้งาน",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    brandHeroContent()
+                    Spacer(modifier = Modifier.height(20.dp))
+                    highlightsCard()
                 }
 
-                Text(
-                    text = "กดปุ่มด้านบนเพื่อเข้าสู่หน้าหลักและตั้งค่าการมองเห็นสี",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Box(modifier = Modifier.widthIn(max = 560.dp)) {
+                    startCtaBlock()
+                }
             }
         }
     }
@@ -417,11 +514,12 @@ private fun WelcomeFeatureRow(
             }
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            FitSingleLineText(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                minFontSize = 11.sp
             )
             Text(
                 text = subtitle,

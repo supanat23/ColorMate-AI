@@ -30,6 +30,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,15 +55,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Image
@@ -71,6 +78,7 @@ import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TouchApp
@@ -82,8 +90,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -95,6 +105,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -102,6 +113,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -111,11 +123,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -123,27 +140,41 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.color.ColorAddCatalog
 import com.example.color.ColorBlindnessSimulator
+import com.example.color.ColorComparator
+import com.example.color.ColorHighlighterEngine
 import com.example.color.DaltonizationEngine
+import com.example.color.FruitRipenessAnalyzer
 import com.example.color.PixelColorAnalyzer
 import com.example.haptic.AndroidHapticFeedbackPlayer
 import com.example.haptic.ScanHapticPattern
+import com.example.model.AppLanguage
 import com.example.model.CameraVisionMode
+import com.example.model.ColorFamily
 import com.example.model.ColorVisionProfile
+import com.example.model.FruitType
 import com.example.model.LightingCondition
 import com.example.model.PixelSampleResult
 import com.example.ui.components.ColorAddGraphicSymbol
 import com.example.ui.components.ColorSwatchBadge
+import com.example.ui.components.ExpandableSectionCard
+import com.example.ui.components.FitSingleLineText
+import com.example.ui.components.FruitSelectorStrip
 import com.example.ui.components.InteractivePhotoCrosshairBox
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.drawAdaptiveContrastCrosshair
 import com.example.ui.theme.LocalAdaptiveColors
+import com.example.ui.theme.LocalAdaptiveWindowLayout
 import com.example.ui.theme.MonoFontFamily
+import com.example.viewmodel.DualCompareState
 import com.example.viewmodel.ScanUiState
+import com.example.viewmodel.VolumeCameraAction
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 private const val TAG = "ScanColorScreen"
 
@@ -153,10 +184,20 @@ fun ScanColorScreen(
     visionProfile: ColorVisionProfile,
     cameraVisionMode: CameraVisionMode,
     severityLevel: Float,
+    highlightTargetColor: ColorFamily = ColorFamily.RED,
+    appLanguage: AppLanguage = AppLanguage.THAI,
+    selectedFruit: FruitType? = null,
+    onSelectFruit: (FruitType?) -> Unit = {},
+    dualCompareState: DualCompareState = DualCompareState(),
+    onToggleCompareMode: () -> Unit = {},
+    onSelectComparePoint: (Boolean) -> Unit = {},
+    onSpeakComparison: () -> Unit = {},
+    volumeCameraEvents: Flow<VolumeCameraAction> = emptyFlow(),
     hapticEnabled: Boolean = true,
     onPlayHaptic: ((ScanHapticPattern) -> Unit)? = null,
     onSetCameraVisionMode: (CameraVisionMode) -> Unit,
     onSetSeverityLevel: (Float) -> Unit,
+    onSelectHighlightColor: (ColorFamily) -> Unit = {},
     onSetVisionProfile: (ColorVisionProfile) -> Unit,
     onBitmapCaptured: (Bitmap, Float, Float) -> Unit,
     onImagePicked: (android.net.Uri) -> Unit,
@@ -230,6 +271,8 @@ fun ScanColorScreen(
         Unit
     }
 
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -238,16 +281,16 @@ fun ScanColorScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ScreenTopBar(
-            titleTh = "ตรวจจับสี",
-            subtitleEn = "Scan Color & Normal-Vision Aid",
+            titleTh = appLanguage.pickPrimary("ตรวจจับสี", "Scan Color"),
+            subtitleEn = appLanguage.pickSecondaryOrNull("ตรวจจับสีและช่วยแยกสี", "Scan Color & Normal-Vision Aid"),
             onBack = onBack
         )
 
         Box(
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .widthIn(max = adaptiveWindow.contentMaxWidth)
                 .fillMaxSize()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (adaptiveWindow.isMediumOrExpanded) 24.dp else 16.dp)
         ) {
             when (scanState) {
                 is ScanUiState.LiveCamera -> {
@@ -257,8 +300,13 @@ fun ScanColorScreen(
                         visionProfile = visionProfile,
                         cameraVisionMode = cameraVisionMode,
                         severityLevel = severityLevel,
+                        highlightTargetColor = highlightTargetColor,
+                        appLanguage = appLanguage,
+                        selectedFruit = selectedFruit,
+                        volumeCameraEvents = volumeCameraEvents,
                         onSetCameraVisionMode = onSetCameraVisionMode,
                         onSetSeverityLevel = onSetSeverityLevel,
+                        onSelectHighlightColor = onSelectHighlightColor,
                         onSetVisionProfile = onSetVisionProfile,
                         onPlayHaptic = triggerHaptic,
                         onRequestCameraPermission = {
@@ -279,8 +327,17 @@ fun ScanColorScreen(
                         visionProfile = visionProfile,
                         cameraVisionMode = cameraVisionMode,
                         severityLevel = severityLevel,
+                        highlightTargetColor = highlightTargetColor,
+                        appLanguage = appLanguage,
+                        selectedFruit = selectedFruit,
+                        dualCompareState = dualCompareState,
+                        onSelectFruit = onSelectFruit,
+                        onToggleCompareMode = onToggleCompareMode,
+                        onSelectComparePoint = onSelectComparePoint,
+                        onSpeakComparison = onSpeakComparison,
                         onSetCameraVisionMode = onSetCameraVisionMode,
                         onSetSeverityLevel = onSetSeverityLevel,
+                        onSelectHighlightColor = onSelectHighlightColor,
                         onSetVisionProfile = onSetVisionProfile,
                         onPlayHaptic = triggerHaptic,
                         isAnalyzing = false,
@@ -301,8 +358,17 @@ fun ScanColorScreen(
                         visionProfile = visionProfile,
                         cameraVisionMode = cameraVisionMode,
                         severityLevel = severityLevel,
+                        highlightTargetColor = highlightTargetColor,
+                        appLanguage = appLanguage,
+                        selectedFruit = selectedFruit,
+                        dualCompareState = dualCompareState,
+                        onSelectFruit = {},
+                        onToggleCompareMode = {},
+                        onSelectComparePoint = {},
+                        onSpeakComparison = {},
                         onSetCameraVisionMode = {},
                         onSetSeverityLevel = {},
+                        onSelectHighlightColor = {},
                         onSetVisionProfile = {},
                         onPlayHaptic = {},
                         isAnalyzing = true,
@@ -324,8 +390,17 @@ fun ScanColorScreen(
                             visionProfile = visionProfile,
                             cameraVisionMode = cameraVisionMode,
                             severityLevel = severityLevel,
+                            highlightTargetColor = highlightTargetColor,
+                            appLanguage = appLanguage,
+                            selectedFruit = selectedFruit,
+                            dualCompareState = dualCompareState,
+                            onSelectFruit = onSelectFruit,
+                            onToggleCompareMode = onToggleCompareMode,
+                            onSelectComparePoint = onSelectComparePoint,
+                            onSpeakComparison = onSpeakComparison,
                             onSetCameraVisionMode = onSetCameraVisionMode,
                             onSetSeverityLevel = onSetSeverityLevel,
+                            onSelectHighlightColor = onSelectHighlightColor,
                             onSetVisionProfile = onSetVisionProfile,
                             onPlayHaptic = triggerHaptic,
                             isAnalyzing = false,
@@ -338,6 +413,7 @@ fun ScanColorScreen(
                     } else {
                         ScanErrorOnlySection(
                             messageTh = scanState.messageTh,
+                            appLanguage = appLanguage,
                             onRetryCamera = onResetToCamera,
                             onOpenGallery = openGallery
                         )
@@ -355,8 +431,13 @@ private fun LiveCameraSection(
     visionProfile: ColorVisionProfile,
     cameraVisionMode: CameraVisionMode,
     severityLevel: Float,
+    highlightTargetColor: ColorFamily,
+    appLanguage: AppLanguage,
+    selectedFruit: FruitType?,
+    volumeCameraEvents: Flow<VolumeCameraAction>,
     onSetCameraVisionMode: (CameraVisionMode) -> Unit,
     onSetSeverityLevel: (Float) -> Unit,
+    onSelectHighlightColor: (ColorFamily) -> Unit,
     onSetVisionProfile: (ColorVisionProfile) -> Unit,
     onPlayHaptic: (ScanHapticPattern) -> Unit,
     onRequestCameraPermission: () -> Unit,
@@ -393,6 +474,7 @@ private fun LiveCameraSection(
     val latestMode by rememberUpdatedState(cameraVisionMode)
     val latestProfile by rememberUpdatedState(visionProfile)
     val latestSeverity by rememberUpdatedState(severityLevel)
+    val latestHighlightColor by rememberUpdatedState(highlightTargetColor)
     val latestIsFrozen by rememberUpdatedState(isFrozen)
     val latestUseFront by rememberUpdatedState(useFrontCamera)
 
@@ -410,11 +492,25 @@ private fun LiveCameraSection(
 
     val activeFilterForFrozen = remember(cameraVisionMode, visionProfile, severityLevel) {
         when (cameraVisionMode) {
-            CameraVisionMode.ORIGINAL -> null
+            CameraVisionMode.ORIGINAL,
+            CameraVisionMode.HIGHLIGHT -> null
             CameraVisionMode.DALTONIZE ->
                 DaltonizationEngine.buildComposeColorFilter(visionProfile, severityLevel)
             CameraVisionMode.SIMULATE ->
                 ColorBlindnessSimulator.buildComposeColorFilter(visionProfile, severityLevel)
+        }
+    }
+
+    val frozenHighlightedBitmap = remember(frozenRawBitmap, cameraVisionMode, highlightTargetColor, severityLevel) {
+        val raw = frozenRawBitmap
+        if (raw != null && cameraVisionMode == CameraVisionMode.HIGHLIGHT) {
+            ColorHighlighterEngine.highlightBitmap(
+                source = raw,
+                targetFamily = highlightTargetColor,
+                strength = severityLevel
+            )
+        } else {
+            null
         }
     }
 
@@ -434,104 +530,88 @@ private fun LiveCameraSection(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // Vision mode (Original / Daltonize Aid / Simulate CVD) & severity slider
-        VisionFilterControlCard(
-            visionProfile = visionProfile,
-            cameraVisionMode = cameraVisionMode,
-            severityLevel = severityLevel,
-            onSelectMode = { mode ->
-                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
-                onSetCameraVisionMode(mode)
-            },
-            onChangeSeverity = onSetSeverityLevel,
-            onSelectProfile = { profile ->
-                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
-                onSetVisionProfile(profile)
-            }
-        )
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val previewView = remember {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
 
-        Card(
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .heightIn(min = 240.dp)
-        ) {
-            val previewView = remember {
-                PreviewView(context).apply {
-                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                    scaleType = PreviewView.ScaleType.FILL_CENTER
-                }
-            }
+    val currentHasCameraPermission by rememberUpdatedState(hasCameraPermission)
+    val currentPermissionDeniedOnce by rememberUpdatedState(permissionDeniedOnce)
+    val currentVisionProfile by rememberUpdatedState(visionProfile)
+    val currentCameraVisionMode by rememberUpdatedState(cameraVisionMode)
+    val currentSeverityLevel by rememberUpdatedState(severityLevel)
+    val currentAppLanguage by rememberUpdatedState(appLanguage)
+    val currentSelectedFruit by rememberUpdatedState(selectedFruit)
+    val currentOnPlayHaptic by rememberUpdatedState(onPlayHaptic)
+    val currentOnRequestCameraPermission by rememberUpdatedState(onRequestCameraPermission)
+    val currentOnOpenAppSettings by rememberUpdatedState(onOpenAppSettings)
 
-            fun updateFrozenPoint(offset: Offset, isDiscreteTap: Boolean) {
-                val bmp = frozenRawBitmap ?: return
-                if (viewfinderSize.width > 0 && viewfinderSize.height > 0) {
-                    val nx = (offset.x / viewfinderSize.width.toFloat()).coerceIn(0.01f, 0.99f)
-                    val ny = (offset.y / viewfinderSize.height.toFloat()).coerceIn(0.01f, 0.99f)
-                    val previousFamily = frozenSample?.estimatedFamily
-                    val nextSample = PixelColorAnalyzer.analyzeCenterPatchQuick(bmp, nx, ny)
-                    frozenNormX = nx
-                    frozenNormY = ny
-                    frozenSample = nextSample
-                    if (isDiscreteTap || (previousFamily != null && nextSample.estimatedFamily != previousFamily)) {
-                        onPlayHaptic(ScanHapticPattern.TARGET_TICK)
+    val viewfinderCard = remember {
+        movableContentOf<Modifier> { cardModifier ->
+            Card(
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                modifier = cardModifier
+            ) {
+                fun updateFrozenPoint(offset: Offset) {
+                    val bmp = frozenRawBitmap ?: return
+                    if (viewfinderSize.width > 0 && viewfinderSize.height > 0) {
+                        val nx = (offset.x / viewfinderSize.width.toFloat()).coerceIn(0.01f, 0.99f)
+                        val ny = (offset.y / viewfinderSize.height.toFloat()).coerceIn(0.01f, 0.99f)
+                        val nextSample = PixelColorAnalyzer.analyzeCenterPatchQuick(bmp, nx, ny)
+                        frozenNormX = nx
+                        frozenNormY = ny
+                        frozenSample = nextSample
                     }
                 }
-            }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { viewfinderSize = it }
-                    .pointerInput(isFrozen, frozenRawBitmap, boundCamera, hasCameraPermission) {
-                        if (!hasCameraPermission) return@pointerInput
-                        detectTapGestures { offset ->
-                            if (isFrozen && frozenRawBitmap != null) {
-                                updateFrozenPoint(offset, isDiscreteTap = true)
-                            } else if (!isFrozen && viewfinderSize.width > 0 && viewfinderSize.height > 0) {
-                                onPlayHaptic(ScanHapticPattern.TARGET_TICK)
-                                focusRingCenter = offset
-                                boundCamera?.let { cam ->
-                                    try {
-                                        val factory = previewView.meteringPointFactory
-                                        val point = factory.createPoint(offset.x, offset.y)
-                                        val action = FocusMeteringAction.Builder(
-                                            point,
-                                            FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
-                                        )
-                                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                                            .build()
-                                        cam.cameraControl.startFocusAndMetering(action)
-                                    } catch (e: Exception) {
-                                        Log.w(TAG, "Tap-to-focus failed", e)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { viewfinderSize = it }
+                        .pointerInput(isFrozen, frozenRawBitmap, boundCamera, currentHasCameraPermission) {
+                            if (!currentHasCameraPermission) return@pointerInput
+                            detectTapGestures { offset ->
+                                if (isFrozen && frozenRawBitmap != null) {
+                                    updateFrozenPoint(offset)
+                                } else if (!isFrozen && viewfinderSize.width > 0 && viewfinderSize.height > 0) {
+                                    focusRingCenter = offset
+                                    boundCamera?.let { cam ->
+                                        try {
+                                            val factory = previewView.meteringPointFactory
+                                            val point = factory.createPoint(offset.x, offset.y)
+                                            val action = FocusMeteringAction.Builder(
+                                                point,
+                                                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+                                            )
+                                                .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                                                .build()
+                                            cam.cameraControl.startFocusAndMetering(action)
+                                        } catch (e: Exception) {
+                                            Log.w(TAG, "Tap-to-focus failed", e)
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    .pointerInput(isFrozen, frozenRawBitmap) {
-                        if (isFrozen && frozenRawBitmap != null) {
-                            detectDragGestures(
-                                onDragStart = { startOffset -> updateFrozenPoint(startOffset, isDiscreteTap = true) },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    updateFrozenPoint(change.position, isDiscreteTap = false)
-                                }
-                            )
+                        .pointerInput(isFrozen, frozenRawBitmap) {
+                            if (isFrozen && frozenRawBitmap != null) {
+                                detectDragGestures(
+                                    onDragStart = { startOffset -> updateFrozenPoint(startOffset) },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        updateFrozenPoint(change.position)
+                                    }
+                                )
+                            }
                         }
-                    }
-            ) {
-                if (hasCameraPermission && cameraErrorMessage == null) {
-                    DisposableEffect(lifecycleOwner, useFrontCamera) {
+                ) {
+                    if (currentHasCameraPermission && cameraErrorMessage == null) {
+                        DisposableEffect(lifecycleOwner, useFrontCamera) {
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
                         val mainExecutor = ContextCompat.getMainExecutor(context)
                         val analysisExecutor = Executors.newSingleThreadExecutor()
@@ -606,6 +686,11 @@ private fun LiveCameraSection(
                                                     source = previewInput,
                                                     profile = latestProfile,
                                                     severity = latestSeverity
+                                                )
+                                                CameraVisionMode.HIGHLIGHT -> ColorHighlighterEngine.highlightBitmap(
+                                                    source = previewInput,
+                                                    targetFamily = latestHighlightColor,
+                                                    strength = latestSeverity
                                                 )
                                                 CameraVisionMode.SIMULATE -> ColorBlindnessSimulator.transformBitmap(
                                                     source = previewInput,
@@ -693,8 +778,9 @@ private fun LiveCameraSection(
                     )
 
                     if (showFrozenOverlay && frozenFrame != null) {
+                        val displayFrozen = frozenHighlightedBitmap ?: frozenFrame
                         Image(
-                            bitmap = frozenFrame.asImageBitmap(),
+                            bitmap = displayFrozen.asImageBitmap(),
                             contentDescription = "ภาพที่ล็อกหน้าจอไว้สำหรับวัดสี",
                             contentScale = ContentScale.Crop,
                             colorFilter = activeFilterForFrozen,
@@ -703,10 +789,10 @@ private fun LiveCameraSection(
                     } else if (showLiveFilteredOverlay && filteredFrame != null) {
                         Image(
                             bitmap = filteredFrame.asImageBitmap(),
-                            contentDescription = if (cameraVisionMode == CameraVisionMode.SIMULATE) {
-                                "ภาพจำลองการมองเห็นของภาวะตาบอดสี"
-                            } else {
-                                "ภาพกล้องที่ปรับสีให้ใกล้เคียงการมองเห็นคนปกติ"
+                            contentDescription = when (currentCameraVisionMode) {
+                                CameraVisionMode.SIMULATE -> "ภาพจำลองการมองเห็นของภาวะตาบอดสี"
+                                CameraVisionMode.HIGHLIGHT -> "ภาพเน้นเฉพาะสีที่ต้องการค้นหา"
+                                else -> "ภาพกล้องที่ปรับสีให้ใกล้เคียงการมองเห็นคนปกติ"
                             },
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -761,7 +847,7 @@ private fun LiveCameraSection(
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
                             modifier = Modifier.weight(1f, fill = false)
                         ) {
-                            val pct = (severityLevel * 100f).roundToInt()
+                            val pct = (currentSeverityLevel * 100f).roundToInt()
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -773,19 +859,37 @@ private fun LiveCameraSection(
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp)
                                 )
-                                Text(
+                                FitSingleLineText(
                                     text = when {
-                                        isFrozen -> "ล็อกภาพอยู่ • แตะหรือลากเพื่อเลื่อนเป้า"
-                                        !isLiveAnalysisActive -> "กด \"ถ่ายภาพ\" เพื่อเลือกจุดวัดสีบนภาพ"
-                                        cameraVisionMode == CameraVisionMode.ORIGINAL ->
-                                            "เล็งเป้าหรือแตะเพื่อโฟกัส • กดถ่ายภาพเพื่อเลือกจุดอิสระ"
-                                        cameraVisionMode == CameraVisionMode.DALTONIZE ->
-                                            "โหมดช่วยแยกสี (${visionProfile.titleEn} • $pct%)"
-                                        else ->
-                                            "จำลองมุมมองตาบอดสี (${visionProfile.titleEn} • $pct%)"
+                                        isFrozen -> currentAppLanguage.pickPrimary(
+                                            "ล็อกภาพอยู่ • แตะหรือลากเพื่อเลื่อนเป้า",
+                                            "Frozen • Tap or drag target"
+                                        )
+                                        !isLiveAnalysisActive -> currentAppLanguage.pickPrimary(
+                                            "กด \"ถ่ายภาพ\" เพื่อเลือกจุดวัดสีบนภาพ",
+                                            "Tap Capture to pick a color point"
+                                        )
+                                        currentCameraVisionMode == CameraVisionMode.ORIGINAL -> currentAppLanguage.pickPrimary(
+                                            "เล็งเป้าหรือแตะเพื่อโฟกัส • กดถ่ายภาพเพื่อเลือกจุดอิสระ",
+                                            "Aim or tap to focus • Capture to inspect"
+                                        )
+                                        currentCameraVisionMode == CameraVisionMode.DALTONIZE -> currentAppLanguage.pickPrimary(
+                                            "โหมดช่วยแยกสี (${currentVisionProfile.titleEn} • $pct%)",
+                                            "Daltonize Aid (${currentVisionProfile.titleEn} • $pct%)"
+                                        )
+                                        currentCameraVisionMode == CameraVisionMode.HIGHLIGHT -> currentAppLanguage.pickPrimary(
+                                            "เน้นสี: ${highlightTargetColor.labelTh} ($pct%)",
+                                            "Find: ${highlightTargetColor.labelEn} ($pct%)"
+                                        )
+                                        else -> currentAppLanguage.pickPrimary(
+                                            "จำลองมุมมองตาบอดสี (${currentVisionProfile.titleEn} • $pct%)",
+                                            "CVD Simulation (${currentVisionProfile.titleEn} • $pct%)"
+                                        )
                                     },
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Color.White
+                                    color = Color.White,
+                                    minFontSize = 9.5.sp,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                             }
                         }
@@ -799,7 +903,7 @@ private fun LiveCameraSection(
                             ) {
                                 IconButton(
                                     onClick = {
-                                        onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                                        currentOnPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
                                         isFlashlightOn = false
                                         useFrontCamera = !useFrontCamera
                                     },
@@ -809,7 +913,10 @@ private fun LiveCameraSection(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Cameraswitch,
-                                        contentDescription = "สลับกล้องหน้าหรือกล้องหลัง",
+                                        contentDescription = currentAppLanguage.pickPrimary(
+                                            "สลับกล้องหน้าหรือกล้องหลัง",
+                                            "Switch camera"
+                                        ),
                                         tint = Color.White
                                     )
                                 }
@@ -821,6 +928,9 @@ private fun LiveCameraSection(
                     if (activeSample != null) {
                         val activeMapping = remember(activeSample.estimatedFamily, activeSample.estimatedShade) {
                             ColorAddCatalog.resolve(activeSample.estimatedFamily, activeSample.estimatedShade)
+                        }
+                        val liveFruitAssessment = remember(currentSelectedFruit, activeSample.estimatedFamily, activeSample.estimatedShade) {
+                            currentSelectedFruit?.let { FruitRipenessAnalyzer.evaluate(it, activeSample, isManualSelection = true) }
                         }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -841,30 +951,45 @@ private fun LiveCameraSection(
                                     hexCode = activeSample.hexCode,
                                     sizeDp = 28
                                 )
-                                Column {
+                                Column(modifier = Modifier.weight(1f, fill = false)) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text(
-                                            text = activeSample.estimatedNameTh,
+                                        FitSingleLineText(
+                                            text = currentAppLanguage.pickPrimary(
+                                                activeSample.estimatedNameTh,
+                                                activeSample.estimatedNameEn
+                                            ),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = Color.White,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            minFontSize = 11.sp,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
                                         ColorAddGraphicSymbol(
                                             colorKey = activeMapping.colorKey,
-                                            contentDescription = "สัญลักษณ์ ColorADD ${activeMapping.baseColorTh}",
+                                            contentDescription = "ColorADD ${activeMapping.baseColorEn}",
                                             size = 24.dp,
                                             modifier = Modifier.testTag("live_coloradd_symbol")
                                         )
                                     }
-                                    Text(
+                                    FitSingleLineText(
                                         text = "${activeSample.estimatedNameEn} • ${activeSample.hexCode} • ColorADD: ${activeMapping.formulaExpression}",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontFamily = MonoFontFamily,
-                                        color = Color.White.copy(alpha = 0.85f)
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        minFontSize = 9.sp
                                     )
+                                    liveFruitAssessment?.let { ripeness ->
+                                        FitSingleLineText(
+                                            text = currentAppLanguage.pick(ripeness.statusSummaryTh, ripeness.statusSummaryEn),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFFFDE047),
+                                            fontWeight = FontWeight.SemiBold,
+                                            minFontSize = 9.5.sp
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -885,15 +1010,20 @@ private fun LiveCameraSection(
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = cameraErrorMessage
-                                ?: "ต้องการสิทธิ์การใช้กล้องเพื่อถ่ายภาพตรวจจับสี",
+                            text = cameraErrorMessage ?: currentAppLanguage.pickPrimary(
+                                "ต้องการสิทธิ์การใช้กล้องเพื่อถ่ายภาพตรวจจับสี",
+                                "Camera permission is needed to scan colors"
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "หากไม่ต้องการเปิดกล้อง สามารถเลือกรูปภาพจาก Gallery เพื่อวิเคราะห์สีและเลื่อนเป้า Crosshair ได้ทันที",
+                            text = currentAppLanguage.pickPrimary(
+                                "หากไม่ต้องการเปิดกล้อง สามารถเลือกรูปภาพจาก Gallery เพื่อวิเคราะห์สีและเลื่อนเป้า Crosshair ได้ทันที",
+                                "Or pick a photo from your gallery to inspect colors immediately."
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.85f),
                             textAlign = TextAlign.Center
@@ -901,187 +1031,326 @@ private fun LiveCameraSection(
                         if (cameraErrorMessage == null) {
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
-                                onClick = onRequestCameraPermission,
+                                onClick = { currentOnRequestCameraPermission() },
                                 modifier = Modifier
                                     .heightIn(min = 50.dp)
                                     .testTag("grant_camera_permission_button")
                             ) {
                                 Icon(Icons.Rounded.CameraAlt, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("อนุญาตใช้งานกล้อง")
+                                Text(currentAppLanguage.pickPrimary("อนุญาตใช้งานกล้อง", "Allow Camera"))
                             }
-                            if (permissionDeniedOnce) {
+                            if (currentPermissionDeniedOnce) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 OutlinedButton(
-                                    onClick = onOpenAppSettings,
+                                    onClick = { currentOnOpenAppSettings() },
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Rounded.Settings, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("เปิดหน้าตั้งค่าสิทธิ์")
+                                    Text(currentAppLanguage.pickPrimary("เปิดหน้าตั้งค่าสิทธิ์", "Open Settings"))
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-
-        // Camera Stabilization & Lighting Bar: Flashlight + Freeze Frame
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = {
-                    onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
-                    isFlashlightOn = !isFlashlightOn
-                },
-                enabled = hasCameraPermission && cameraErrorMessage == null && hasFlashUnit,
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (isFlashlightOn) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    contentColor = if (isFlashlightOn) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                ),
-                border = BorderStroke(
-                    width = if (isFlashlightOn) 2.dp else 1.2.dp,
-                    color = if (isFlashlightOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .testTag("camera_flashlight_button")
-            ) {
-                Icon(
-                    imageVector = if (isFlashlightOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = when {
-                        !hasFlashUnit -> "ไม่มีไฟฉาย"
-                        isFlashlightOn -> "ไฟฉาย: เปิด"
-                        else -> "เปิดไฟฉาย"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
+        }
+    }
 
-            OutlinedButton(
-                onClick = {
-                    if (isFrozen) {
-                        isFrozen = false
-                        frozenRawBitmap = null
-                        frozenSample = null
-                        frozenNormX = 0.5f
-                        frozenNormY = 0.5f
-                        onPlayHaptic(ScanHapticPattern.FREEZE_UNLOCKED)
-                    } else {
-                        val raw = latestRawFrame
-                        if (raw != null) {
-                            frozenRawBitmap = raw
-                            frozenNormX = 0.5f
-                            frozenNormY = 0.5f
-                            frozenSample = PixelColorAnalyzer.analyzeCenterPatchQuick(raw, 0.5f, 0.5f)
-                            isFrozen = true
-                            onPlayHaptic(ScanHapticPattern.FREEZE_LOCKED)
-                        } else {
-                            val capture = imageCapture
-                            if (capture != null && !isTakingPhoto) {
-                                isTakingPhoto = true
-                                val mainExecutor = ContextCompat.getMainExecutor(context)
-                                capture.takePicture(
-                                    captureExecutor,
-                                    object : ImageCapture.OnImageCapturedCallback() {
-                                        override fun onCaptureSuccess(image: ImageProxy) {
-                                            try {
-                                                val oriented = imageProxyToOrientedBitmap(
-                                                    image = image,
-                                                    mirrorHorizontally = useFrontCamera
-                                                )
-                                                val scaled = scaleDownForAnalysis(oriented, 1280)
-                                                val sample = PixelColorAnalyzer.analyzeCenterPatchQuick(scaled, 0.5f, 0.5f)
-                                                mainExecutor.execute {
-                                                    frozenRawBitmap = scaled
-                                                    frozenNormX = 0.5f
-                                                    frozenNormY = 0.5f
-                                                    frozenSample = sample
-                                                    isFrozen = true
-                                                    isTakingPhoto = false
-                                                    onPlayHaptic(ScanHapticPattern.FREEZE_LOCKED)
-                                                }
-                                            } catch (e: Exception) {
-                                                Log.e(TAG, "Freeze capture failed", e)
-                                                mainExecutor.execute {
-                                                    isTakingPhoto = false
-                                                    onPlayHaptic(ScanHapticPattern.ERROR_ALERT)
-                                                }
-                                            } finally {
-                                                image.close()
-                                            }
-                                        }
-
-                                        override fun onError(exception: ImageCaptureException) {
-                                            mainExecutor.execute {
-                                                isTakingPhoto = false
-                                                onPlayHaptic(ScanHapticPattern.ERROR_ALERT)
-                                            }
-                                        }
+    val performToggleFreeze: () -> Unit = {
+        if (isFrozen) {
+            isFrozen = false
+            frozenRawBitmap = null
+            frozenSample = null
+            frozenNormX = 0.5f
+            frozenNormY = 0.5f
+            onPlayHaptic(ScanHapticPattern.FREEZE_UNLOCKED)
+        } else {
+            val raw = latestRawFrame
+            if (raw != null) {
+                frozenRawBitmap = raw
+                frozenNormX = 0.5f
+                frozenNormY = 0.5f
+                frozenSample = PixelColorAnalyzer.analyzeCenterPatchQuick(raw, 0.5f, 0.5f)
+                isFrozen = true
+                onPlayHaptic(ScanHapticPattern.FREEZE_LOCKED)
+            } else {
+                val capture = imageCapture
+                if (capture != null && !isTakingPhoto) {
+                    isTakingPhoto = true
+                    val mainExecutor = ContextCompat.getMainExecutor(context)
+                    capture.takePicture(
+                        captureExecutor,
+                        object : ImageCapture.OnImageCapturedCallback() {
+                            override fun onCaptureSuccess(image: ImageProxy) {
+                                try {
+                                    val oriented = imageProxyToOrientedBitmap(
+                                        image = image,
+                                        mirrorHorizontally = useFrontCamera
+                                    )
+                                    val scaled = scaleDownForAnalysis(oriented, 1280)
+                                    val sample = PixelColorAnalyzer.analyzeCenterPatchQuick(scaled, 0.5f, 0.5f)
+                                    mainExecutor.execute {
+                                        frozenRawBitmap = scaled
+                                        frozenNormX = 0.5f
+                                        frozenNormY = 0.5f
+                                        frozenSample = sample
+                                        isFrozen = true
+                                        isTakingPhoto = false
+                                        onPlayHaptic(ScanHapticPattern.FREEZE_LOCKED)
                                     }
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "Freeze capture failed", e)
+                                    mainExecutor.execute {
+                                        isTakingPhoto = false
+                                    }
+                                } finally {
+                                    image.close()
+                                }
+                            }
+
+                            override fun onError(exception: ImageCaptureException) {
+                                mainExecutor.execute {
+                                    isTakingPhoto = false
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    val performCameraCapture: () -> Unit = {
+        val frozen = frozenRawBitmap
+        if (isFrozen && frozen != null) {
+            isFlashlightOn = false
+            onCaptureBitmap(frozen, frozenNormX, frozenNormY)
+        } else {
+            val capture = imageCapture
+            if (capture != null && !isTakingPhoto) {
+                isTakingPhoto = true
+                val mainExecutor = ContextCompat.getMainExecutor(context)
+                capture.takePicture(
+                    captureExecutor,
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            try {
+                                val oriented = imageProxyToOrientedBitmap(
+                                    image = image,
+                                    mirrorHorizontally = useFrontCamera
                                 )
+                                val prepared = scaleDownForAnalysis(oriented, 1600)
+                                mainExecutor.execute {
+                                    isFlashlightOn = false
+                                    isTakingPhoto = false
+                                    onCaptureBitmap(prepared, 0.5f, 0.5f)
+                                }
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Failed converting captured image", e)
+                                mainExecutor.execute {
+                                    isTakingPhoto = false
+                                    val fallback = latestRawFrame
+                                    if (fallback != null) {
+                                        isFlashlightOn = false
+                                        onCaptureBitmap(fallback, 0.5f, 0.5f)
+                                    } else {
+                                        cameraErrorMessage = "ไม่สามารถประมวลผลภาพที่ถ่ายได้ กรุณาลองใหม่"
+                                    }
+                                }
+                            } finally {
+                                image.close()
+                            }
+                        }
+
+                        override fun onError(exception: ImageCaptureException) {
+                            Log.e(TAG, "Image capture error", exception)
+                            mainExecutor.execute {
+                                isTakingPhoto = false
+                                val fallback = latestRawFrame
+                                if (fallback != null) {
+                                    isFlashlightOn = false
+                                    onCaptureBitmap(fallback, 0.5f, 0.5f)
+                                } else {
+                                    cameraErrorMessage = "ถ่ายภาพไม่สำเร็จ: ${exception.localizedMessage ?: "ลองใหม่อีกครั้ง"}"
+                                }
                             }
                         }
                     }
-                },
-                enabled = hasCameraPermission && cameraErrorMessage == null && !isTakingPhoto,
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (isFrozen) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    contentColor = if (isFrozen) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                ),
-                border = BorderStroke(
-                    width = if (isFrozen) 2.dp else 1.2.dp,
-                    color = if (isFrozen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .testTag("camera_freeze_button")
-            ) {
-                Icon(
-                    imageVector = if (isFrozen) Icons.Rounded.PlayArrow else Icons.Rounded.PauseCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isFrozen) "ปลดล็อกภาพ" else "ล็อกหน้าจอ",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+            } else if (latestRawFrame != null && !isTakingPhoto) {
+                isFlashlightOn = false
+                onCaptureBitmap(latestRawFrame!!, 0.5f, 0.5f)
+            }
+        }
+    }
+
+    LaunchedEffect(volumeCameraEvents) {
+        volumeCameraEvents.collect { action ->
+            when (action) {
+                VolumeCameraAction.CAPTURE -> {
+                    val canCapture = (isFrozen && frozenRawBitmap != null) ||
+                        (hasCameraPermission && cameraErrorMessage == null && (imageCapture != null || latestRawFrame != null) && !isTakingPhoto)
+                    if (canCapture) {
+                        performCameraCapture()
+                    }
+                }
+                VolumeCameraAction.TOGGLE_FREEZE -> {
+                    if (hasCameraPermission && cameraErrorMessage == null && !isTakingPhoto) {
+                        performToggleFreeze()
+                    }
+                }
+            }
+        }
+    }
+
+    val visionFilterSection: @Composable () -> Unit = {
+        VisionFilterControlCard(
+            visionProfile = visionProfile,
+            cameraVisionMode = cameraVisionMode,
+            severityLevel = severityLevel,
+            highlightTargetColor = highlightTargetColor,
+            appLanguage = appLanguage,
+            onSelectMode = { mode ->
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onSetCameraVisionMode(mode)
+            },
+            onChangeSeverity = onSetSeverityLevel,
+            onSelectHighlightColor = { color ->
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onSelectHighlightColor(color)
+            },
+            onSelectProfile = { profile ->
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onSetVisionProfile(profile)
+            }
+        )
+    }
+
+    val flashlightFreezeRow: @Composable () -> Unit = {
+        // Camera Stabilization & Hardware Key Controls
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                        isFlashlightOn = !isFlashlightOn
+                    },
+                    enabled = hasCameraPermission && cameraErrorMessage == null && hasFlashUnit,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isFlashlightOn) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        contentColor = if (isFlashlightOn) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    ),
+                    border = BorderStroke(
+                        width = if (isFlashlightOn) 2.dp else 1.2.dp,
+                        color = if (isFlashlightOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("camera_flashlight_button")
+                ) {
+                    Icon(
+                        imageVector = if (isFlashlightOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    FitSingleLineText(
+                        text = when {
+                            !hasFlashUnit -> appLanguage.pickPrimary("ไม่มีไฟฉาย", "No Flash")
+                            isFlashlightOn -> appLanguage.pickPrimary("ไฟฉาย: เปิด", "Flash: ON")
+                            else -> appLanguage.pickPrimary("เปิดไฟฉาย", "Flashlight")
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        minFontSize = 9.5.sp,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = performToggleFreeze,
+                    enabled = hasCameraPermission && cameraErrorMessage == null && !isTakingPhoto,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isFrozen) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        contentColor = if (isFrozen) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    ),
+                    border = BorderStroke(
+                        width = if (isFrozen) 2.dp else 1.2.dp,
+                        color = if (isFrozen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("camera_freeze_button")
+                ) {
+                    Icon(
+                        imageVector = if (isFrozen) Icons.Rounded.PlayArrow else Icons.Rounded.PauseCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    FitSingleLineText(
+                        text = if (isFrozen) {
+                            appLanguage.pickPrimary("ปลดล็อกภาพ", "Unfreeze")
+                        } else {
+                            appLanguage.pickPrimary("ล็อกหน้าจอ", "Freeze")
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        minFontSize = 9.5.sp,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+            }
+
+            if (hasCameraPermission && cameraErrorMessage == null) {
+                FitSingleLineText(
+                    text = appLanguage.pick(
+                        "ปุ่มเพิ่มเสียง (+) = ถ่ายภาพ • ปุ่มลดเสียง (-) = ล็อก/ปลดล็อกภาพ",
+                        "Vol (+) = Shutter • Vol (-) = Freeze Frame"
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    minFontSize = 8.5.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("volume_shutter_hint_badge")
                 )
             }
         }
+    }
 
+    val galleryCaptureRow: @Composable () -> Unit = {
         // Bottom Controls
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1094,6 +1363,7 @@ private fun LiveCameraSection(
                 },
                 shape = MaterialTheme.shapes.large,
                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 56.dp)
@@ -1103,83 +1373,24 @@ private fun LiveCameraSection(
                     imageVector = Icons.Rounded.PhotoLibrary,
                     contentDescription = null
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "เลือกจาก Gallery",
-                    style = MaterialTheme.typography.titleMedium
+                Spacer(modifier = Modifier.width(6.dp))
+                FitSingleLineText(
+                    text = appLanguage.pickPrimary("เลือกจาก Gallery", "Pick Photo"),
+                    style = MaterialTheme.typography.titleMedium,
+                    minFontSize = 10.5.sp,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
             }
 
             Button(
                 onClick = {
                     onPlayHaptic(ScanHapticPattern.SHUTTER_PRESS)
-                    val frozen = frozenRawBitmap
-                    if (isFrozen && frozen != null) {
-                        isFlashlightOn = false
-                        onCaptureBitmap(frozen, frozenNormX, frozenNormY)
-                        return@Button
-                    }
-                    val capture = imageCapture
-                    if (capture != null && !isTakingPhoto) {
-                        isTakingPhoto = true
-                        val mainExecutor = ContextCompat.getMainExecutor(context)
-                        capture.takePicture(
-                            captureExecutor,
-                            object : ImageCapture.OnImageCapturedCallback() {
-                                override fun onCaptureSuccess(image: ImageProxy) {
-                                    try {
-                                        val oriented = imageProxyToOrientedBitmap(
-                                            image = image,
-                                            mirrorHorizontally = useFrontCamera
-                                        )
-                                        val prepared = scaleDownForAnalysis(oriented, 1600)
-                                        mainExecutor.execute {
-                                            isFlashlightOn = false
-                                            isTakingPhoto = false
-                                            onCaptureBitmap(prepared, 0.5f, 0.5f)
-                                        }
-                                    } catch (e: Exception) {
-                                        Log.e(TAG, "Failed converting captured image", e)
-                                        mainExecutor.execute {
-                                            isTakingPhoto = false
-                                            val fallback = latestRawFrame
-                                            if (fallback != null) {
-                                                isFlashlightOn = false
-                                                onCaptureBitmap(fallback, 0.5f, 0.5f)
-                                            } else {
-                                                onPlayHaptic(ScanHapticPattern.ERROR_ALERT)
-                                                cameraErrorMessage = "ไม่สามารถประมวลผลภาพที่ถ่ายได้ กรุณาลองใหม่"
-                                            }
-                                        }
-                                    } finally {
-                                        image.close()
-                                    }
-                                }
-
-                                override fun onError(exception: ImageCaptureException) {
-                                    Log.e(TAG, "Image capture error", exception)
-                                    mainExecutor.execute {
-                                        isTakingPhoto = false
-                                        val fallback = latestRawFrame
-                                        if (fallback != null) {
-                                            isFlashlightOn = false
-                                            onCaptureBitmap(fallback, 0.5f, 0.5f)
-                                        } else {
-                                            onPlayHaptic(ScanHapticPattern.ERROR_ALERT)
-                                            cameraErrorMessage = "ถ่ายภาพไม่สำเร็จ: ${exception.localizedMessage ?: "ลองใหม่อีกครั้ง"}"
-                                        }
-                                    }
-                                }
-                            }
-                        )
-                    } else if (latestRawFrame != null && !isTakingPhoto) {
-                        isFlashlightOn = false
-                        onCaptureBitmap(latestRawFrame!!, 0.5f, 0.5f)
-                    }
+                    performCameraCapture()
                 },
                 enabled = (isFrozen && frozenRawBitmap != null) ||
                     (hasCameraPermission && cameraErrorMessage == null && (imageCapture != null || latestRawFrame != null) && !isTakingPhoto),
                 shape = MaterialTheme.shapes.large,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 56.dp)
@@ -1196,13 +1407,62 @@ private fun LiveCameraSection(
                         imageVector = if (isFrozen) Icons.Rounded.AutoAwesome else Icons.Rounded.CameraAlt,
                         contentDescription = null
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isFrozen) "ใช้ภาพที่ล็อก" else "ถ่ายภาพ",
-                        style = MaterialTheme.typography.titleMedium
+                    Spacer(modifier = Modifier.width(6.dp))
+                    FitSingleLineText(
+                        text = if (isFrozen) {
+                            appLanguage.pickPrimary("ใช้ภาพที่ล็อก", "Use Frozen")
+                        } else {
+                            appLanguage.pickPrimary("ถ่ายภาพ", "Capture")
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        minFontSize = 11.sp,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }
+        }
+    }
+
+    if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            viewfinderCard(
+                Modifier
+                    .weight(1.25f)
+                    .fillMaxHeight()
+            )
+            Column(
+                modifier = Modifier
+                    .weight(0.85f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                visionFilterSection()
+                flashlightFreezeRow()
+                galleryCaptureRow()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            visionFilterSection()
+            viewfinderCard(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .heightIn(min = 240.dp)
+            )
+            flashlightFreezeRow()
+            galleryCaptureRow()
         }
     }
 }
@@ -1251,8 +1511,17 @@ private fun PreviewTargetSection(
     visionProfile: ColorVisionProfile,
     cameraVisionMode: CameraVisionMode,
     severityLevel: Float,
+    highlightTargetColor: ColorFamily,
+    appLanguage: AppLanguage,
+    selectedFruit: FruitType?,
+    dualCompareState: DualCompareState,
+    onSelectFruit: (FruitType?) -> Unit,
+    onToggleCompareMode: () -> Unit,
+    onSelectComparePoint: (Boolean) -> Unit,
+    onSpeakComparison: () -> Unit,
     onSetCameraVisionMode: (CameraVisionMode) -> Unit,
     onSetSeverityLevel: (Float) -> Unit,
+    onSelectHighlightColor: (ColorFamily) -> Unit,
     onSetVisionProfile: (ColorVisionProfile) -> Unit,
     onPlayHaptic: (ScanHapticPattern) -> Unit,
     isAnalyzing: Boolean,
@@ -1264,93 +1533,83 @@ private fun PreviewTargetSection(
 ) {
     var isTargetLocked by remember { mutableStateOf(false) }
     val adaptiveColors = LocalAdaptiveColors.current
+    val previewDisplayBitmap = remember(bitmap, cameraVisionMode, highlightTargetColor, severityLevel) {
+        if (cameraVisionMode == CameraVisionMode.HIGHLIGHT) {
+            ColorHighlighterEngine.highlightBitmap(
+                source = bitmap,
+                targetFamily = highlightTargetColor,
+                strength = severityLevel
+            )
+        } else {
+            bitmap
+        }
+    }
     val activeColorFilter = remember(cameraVisionMode, visionProfile, severityLevel) {
         when (cameraVisionMode) {
-            CameraVisionMode.ORIGINAL -> null
+            CameraVisionMode.ORIGINAL,
+            CameraVisionMode.HIGHLIGHT -> null
             CameraVisionMode.DALTONIZE ->
                 DaltonizationEngine.buildComposeColorFilter(visionProfile, severityLevel)
             CameraVisionMode.SIMULATE ->
                 ColorBlindnessSimulator.buildComposeColorFilter(visionProfile, severityLevel)
         }
     }
+    val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val previewFruitAssessment = remember(selectedFruit, pixelSample.estimatedFamily, pixelSample.estimatedShade) {
+        selectedFruit?.let { FruitRipenessAnalyzer.evaluate(it, pixelSample, isManualSelection = true) }
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    val visionControlSection: @Composable () -> Unit = {
         VisionFilterControlCard(
             visionProfile = visionProfile,
             cameraVisionMode = cameraVisionMode,
             severityLevel = severityLevel,
+            highlightTargetColor = highlightTargetColor,
+            appLanguage = appLanguage,
             onSelectMode = { mode ->
                 onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
                 onSetCameraVisionMode(mode)
             },
             onChangeSeverity = onSetSeverityLevel,
+            onSelectHighlightColor = { color ->
+                onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                onSelectHighlightColor(color)
+            },
             onSelectProfile = { profile ->
                 onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
                 onSetVisionProfile(profile)
             }
         )
+    }
 
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.secondaryContainer
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = if (isTargetLocked) Icons.Rounded.Lock else Icons.Rounded.TouchApp,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = when {
-                        isTargetLocked ->
-                            "ล็อกจุดอยู่ — กดปลดล็อกจุดด้านล่างเพื่อเลื่อนตำแหน่ง"
-                        cameraVisionMode == CameraVisionMode.ORIGINAL ->
-                            "แตะหรือลากเป้า Crosshair บนภาพเพื่อเลือกจุดตรวจสี"
-                        cameraVisionMode == CameraVisionMode.DALTONIZE ->
-                            "แตะหรือลากบนภาพเพื่อวัดสีจริง (เปิดช่วยแยกสีอยู่)"
-                        else ->
-                            "จำลองตาบอดสีบนภาพ — ค่าสีวัดจากพิกเซลจริง"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Interactive Image with Exact Aspect Ratio, Tap + Drag Crosshair & Magnifier Loupe
+    val previewImageCard: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { maxPhotoHeight ->
+        // Interactive Image with Exact Aspect Ratio, Tap + Drag Crosshair, Dual Compare A/B & Magnifier Loupe
         Card(
             shape = MaterialTheme.shapes.large,
             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
+                val sampleB = dualCompareState.sampleB
                 InteractivePhotoCrosshairBox(
-                    bitmap = bitmap,
+                    bitmap = previewDisplayBitmap,
                     normX = normX,
                     normY = normY,
                     sampledRgbInt = pixelSample.rgbInt,
                     enabled = !isAnalyzing,
                     isLocked = isTargetLocked,
                     colorFilter = activeColorFilter,
-                    contentDescription = "ภาพสำหรับแตะหรือลากเลือกตำแหน่งเป้าตรวจสี",
-                    maxHeight = 420.dp,
+                    contentDescription = appLanguage.pickPrimary(
+                        "ภาพสำหรับแตะหรือลากเลือกตำแหน่งเป้าตรวจสี",
+                        "Tap or drag crosshair to pick color point"
+                    ),
+                    maxHeight = maxPhotoHeight,
+                    primaryLabel = if (dualCompareState.isCompareMode) "A" else null,
+                    secondaryNormX = if (dualCompareState.isCompareMode) dualCompareState.pointBNormX else null,
+                    secondaryNormY = if (dualCompareState.isCompareMode) dualCompareState.pointBNormY else null,
+                    secondaryRgbInt = if (dualCompareState.isCompareMode) sampleB?.rgbInt else null,
+                    secondaryLabel = if (dualCompareState.isCompareMode) "B" else null,
+                    activePointIsSecondary = dualCompareState.isCompareMode && dualCompareState.activePointIsB,
                     modifier = Modifier.testTag("preview_crosshair_canvas"),
                     onSelectPoint = onTapPoint
                 )
@@ -1373,14 +1632,12 @@ private fun PreviewTargetSection(
                             ) {
                                 CircularProgressIndicator()
                                 Text(
-                                    text = "กำลังวิเคราะห์สีและสัญลักษณ์ ColorADD...",
+                                    text = appLanguage.pickPrimary(
+                                        "กำลังวิเคราะห์สีและสัญลักษณ์ ColorADD...",
+                                        "Analyzing color & ColorADD symbol..."
+                                    ),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "ตรวจจับสีจากพิกเซลในบริเวณที่เลือกพร้อมตรวจสอบคู่สีเสี่ยงสับสน",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -1388,8 +1645,11 @@ private fun PreviewTargetSection(
                 }
             }
         }
+    }
 
-        // Live Pixel Readout Card + Reset Center + Target Lock Toggle
+    val previewControlsSection: @Composable () -> Unit = {
+
+        // Live Pixel Readout Card + Reset Center + Target Lock + Dual Compare A/B Toggle
         val previewMapping = remember(pixelSample.estimatedFamily, pixelSample.estimatedShade) {
             ColorAddCatalog.resolve(pixelSample.estimatedFamily, pixelSample.estimatedShade)
         }
@@ -1419,40 +1679,54 @@ private fun PreviewTargetSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = pixelSample.estimatedNameTh,
+                            FitSingleLineText(
+                                text = appLanguage.pickPrimary(
+                                    pixelSample.estimatedNameTh,
+                                    pixelSample.estimatedNameEn
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
+                                minFontSize = 11.5.sp,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             ColorAddGraphicSymbol(
                                 colorKey = previewMapping.colorKey,
-                                contentDescription = "สัญลักษณ์ ColorADD ${previewMapping.baseColorTh}",
+                                contentDescription = "ColorADD ${previewMapping.baseColorEn}",
                                 size = 28.dp,
                                 modifier = Modifier.testTag("preview_coloradd_symbol")
                             )
                         }
-                        Text(
-                            text = "${pixelSample.estimatedNameEn} • ${pixelSample.hexCode} • จุด (${(normX * 100).roundToInt()}%, ${(normY * 100).roundToInt()}%)",
+                        FitSingleLineText(
+                            text = "${pixelSample.estimatedNameEn} • ${pixelSample.hexCode} • (${(normX * 100).roundToInt()}%, ${(normY * 100).roundToInt()}%)",
                             style = MaterialTheme.typography.labelMedium,
                             fontFamily = MonoFontFamily,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            minFontSize = 9.sp
                         )
+                        previewFruitAssessment?.let { ripeness ->
+                            FitSingleLineText(
+                                text = appLanguage.pick(ripeness.statusSummaryTh, ripeness.statusSummaryEn),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                minFontSize = 9.5.sp
+                            )
+                        }
                     }
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     OutlinedButton(
                         onClick = {
-                            onPlayHaptic(ScanHapticPattern.TARGET_TICK)
+                            onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
                             onTapPoint(0.5f, 0.5f)
                         },
                         enabled = !isAnalyzing && !isTargetLocked,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -1461,12 +1735,14 @@ private fun PreviewTargetSection(
                         Icon(
                             imageVector = Icons.Rounded.CenterFocusStrong,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "กึ่งกลางภาพ",
-                            style = MaterialTheme.typography.labelLarge
+                        Spacer(modifier = Modifier.width(4.dp))
+                        FitSingleLineText(
+                            text = appLanguage.pickPrimary("กึ่งกลาง", "Center"),
+                            style = MaterialTheme.typography.labelLarge,
+                            minFontSize = 9.5.sp,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
 
@@ -1483,7 +1759,7 @@ private fun PreviewTargetSection(
                             )
                         },
                         enabled = !isAnalyzing,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -1492,15 +1768,120 @@ private fun PreviewTargetSection(
                         Icon(
                             imageVector = if (isTargetLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isTargetLocked) "ปลดล็อกจุด" else "ล็อกจุด",
-                            style = MaterialTheme.typography.labelLarge
+                        Spacer(modifier = Modifier.width(4.dp))
+                        FitSingleLineText(
+                            text = if (isTargetLocked) {
+                                appLanguage.pickPrimary("ปลดล็อกจุด", "Unlock")
+                            } else {
+                                appLanguage.pickPrimary("ล็อกจุด", "Lock")
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            minFontSize = 9.5.sp,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                            onToggleCompareMode()
+                        },
+                        enabled = !isAnalyzing,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (dualCompareState.isCompareMode) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            }
+                        ),
+                        border = BorderStroke(
+                            width = if (dualCompareState.isCompareMode) 1.8.dp else 1.dp,
+                            color = if (dualCompareState.isCompareMode) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("preview_compare_toggle")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CompareArrows,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        FitSingleLineText(
+                            text = appLanguage.pickPrimary("เทียบ A/B", "Compare A/B"),
+                            style = MaterialTheme.typography.labelLarge,
+                            minFontSize = 9.5.sp,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                 }
+            }
+        }
+
+        if (dualCompareState.isCompareMode && dualCompareState.sampleB != null) {
+            DualCompareSummaryCard(
+                sampleA = pixelSample,
+                sampleB = dualCompareState.sampleB,
+                activePointIsB = dualCompareState.activePointIsB,
+                visionProfile = visionProfile,
+                appLanguage = appLanguage,
+                onSelectPoint = { isPointB ->
+                    onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                    onSelectComparePoint(isPointB)
+                },
+                onSpeakComparison = {
+                    onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                    onSpeakComparison()
+                }
+            )
+        }
+
+        // Collapsible Topic Header: Fruit Ripeness Check by Color (Clean & Uncluttered)
+        ExpandableSectionCard(
+            title = appLanguage.pickPrimary("ตรวจความสุกผลไม้ตามสี", "Fruit Ripeness by Color"),
+            subtitle = previewFruitAssessment?.let {
+                appLanguage.pick(it.statusSummaryTh, it.statusSummaryEn)
+            } ?: appLanguage.pick(
+                "อัตโนมัติ (AI) หรือกดเลือกผลไม้",
+                "Auto (AI) or tap to pick fruit"
+            ),
+            summaryBadge = selectedFruit?.let { appLanguage.pickPrimary(it.nameTh, it.nameEn) },
+            icon = Icons.Rounded.Eco,
+            initiallyExpanded = false,
+            headerTestTag = "scan_fruit_ripeness_header"
+        ) {
+            Text(
+                text = appLanguage.pick(
+                    "เลือกผลไม้เพื่อบอกความสุกทันทีจากสีที่เป้าชี้ (เช่น กล้วยสีเขียว = ยังไม่สุก):",
+                    "Select a fruit to check ripeness from the sampled color:"
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FruitSelectorStrip(
+                selectedFruit = selectedFruit,
+                appLanguage = appLanguage,
+                onSelectFruit = { fruit ->
+                    onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                    onSelectFruit(fruit)
+                }
+            )
+            previewFruitAssessment?.let { ripeness ->
+                Text(
+                    text = appLanguage.pick(ripeness.adviceTh, ripeness.adviceEn),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
 
@@ -1523,7 +1904,10 @@ private fun PreviewTargetSection(
                         tint = adaptiveColors.warning
                     )
                     Text(
-                        text = pixelSample.lightingCondition.warningTh.orEmpty(),
+                        text = appLanguage.pick(
+                            pixelSample.lightingCondition.warningTh.orEmpty(),
+                            pixelSample.lightingCondition.warningEn.orEmpty()
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = adaptiveColors.onWarningContainer
                     )
@@ -1557,25 +1941,6 @@ private fun PreviewTargetSection(
             }
         }
 
-        // Analysis Info Notice
-        Row(
-            modifier = Modifier.padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = "วิเคราะห์ค่าสีจริงจากพิกเซลที่เลือก พร้อมแสดงสัญลักษณ์ ColorADD® และแจ้งเตือนคู่สีเสี่ยงสับสนทันที",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
         Button(
             onClick = {
                 onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
@@ -1584,7 +1949,7 @@ private fun PreviewTargetSection(
             enabled = !isAnalyzing,
             shape = MaterialTheme.shapes.large,
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            contentPadding = PaddingValues(vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 58.dp)
@@ -1595,9 +1960,15 @@ private fun PreviewTargetSection(
                 contentDescription = null
             )
             Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = if (errorMessageTh != null) "ลองวิเคราะห์สีอีกครั้ง" else "วิเคราะห์สีและแสดง ColorADD",
-                style = MaterialTheme.typography.titleMedium
+            FitSingleLineText(
+                text = if (errorMessageTh != null) {
+                    appLanguage.pickPrimary("ลองวิเคราะห์สีอีกครั้ง", "Retry Analysis")
+                } else {
+                    appLanguage.pickPrimary("วิเคราะห์สีและแสดง ColorADD", "Analyze Color & ColorADD")
+                },
+                style = MaterialTheme.typography.titleMedium,
+                minFontSize = 11.5.sp,
+                modifier = Modifier.weight(1f, fill = false)
             )
         }
 
@@ -1609,6 +1980,7 @@ private fun PreviewTargetSection(
                 onClick = onRetakeClicked,
                 enabled = !isAnalyzing,
                 shape = MaterialTheme.shapes.large,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 50.dp)
@@ -1616,12 +1988,18 @@ private fun PreviewTargetSection(
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("ถ่ายภาพใหม่")
+                FitSingleLineText(
+                    text = appLanguage.pickPrimary("ถ่ายภาพใหม่", "Retake"),
+                    style = MaterialTheme.typography.labelLarge,
+                    minFontSize = 10.5.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
             }
             OutlinedButton(
                 onClick = onOpenGallery,
                 enabled = !isAnalyzing,
                 shape = MaterialTheme.shapes.large,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 50.dp)
@@ -1629,7 +2007,321 @@ private fun PreviewTargetSection(
             ) {
                 Icon(Icons.Rounded.PhotoLibrary, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("เลือกรูปอื่น")
+                FitSingleLineText(
+                    text = appLanguage.pickPrimary("เลือกรูปอื่น", "Other Photo"),
+                    style = MaterialTheme.typography.labelLarge,
+                    minFontSize = 10.5.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+        }
+    }
+
+    if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1.1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                previewImageCard(520.dp)
+            }
+            Column(
+                modifier = Modifier
+                    .weight(0.9f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                visionControlSection()
+                previewControlsSection()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            visionControlSection()
+            previewImageCard(if (adaptiveWindow.isMediumOrExpanded) 480.dp else 420.dp)
+            previewControlsSection()
+        }
+    }
+}
+
+@Composable
+private fun DualCompareSummaryCard(
+    sampleA: PixelSampleResult,
+    sampleB: PixelSampleResult,
+    activePointIsB: Boolean,
+    visionProfile: ColorVisionProfile,
+    appLanguage: AppLanguage,
+    onSelectPoint: (Boolean) -> Unit,
+    onSpeakComparison: () -> Unit
+) {
+    val adaptiveColors = LocalAdaptiveColors.current
+    val comparison = remember(sampleA, sampleB, visionProfile) {
+        ColorComparator.compare(sampleA, sampleB, visionProfile)
+    }
+
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("preview_compare_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    selected = !activePointIsB,
+                    onClick = { onSelectPoint(false) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (!activePointIsB) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    },
+                    border = BorderStroke(
+                        width = if (!activePointIsB) 2.dp else 1.dp,
+                        color = if (!activePointIsB) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp)
+                        .testTag("compare_select_a")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ColorSwatchBadge(
+                            rgbInt = sampleA.rgbInt,
+                            hexCode = sampleA.hexCode,
+                            sizeDp = 30
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            FitSingleLineText(
+                                text = "A: ${appLanguage.pickPrimary(sampleA.estimatedNameTh, sampleA.estimatedNameEn)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                minFontSize = 9.5.sp
+                            )
+                            FitSingleLineText(
+                                text = sampleA.hexCode,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = MonoFontFamily,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                minFontSize = 8.5.sp
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    selected = activePointIsB,
+                    onClick = { onSelectPoint(true) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (activePointIsB) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    },
+                    border = BorderStroke(
+                        width = if (activePointIsB) 2.dp else 1.dp,
+                        color = if (activePointIsB) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp)
+                        .testTag("compare_select_b")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ColorSwatchBadge(
+                            rgbInt = sampleB.rgbInt,
+                            hexCode = sampleB.hexCode,
+                            sizeDp = 30
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            FitSingleLineText(
+                                text = "B: ${appLanguage.pickPrimary(sampleB.estimatedNameTh, sampleB.estimatedNameEn)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                minFontSize = 9.5.sp
+                            )
+                            FitSingleLineText(
+                                text = sampleB.hexCode,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = MonoFontFamily,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                minFontSize = 8.5.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (comparison.isCvdConfusionRisk) {
+                    adaptiveColors.warningContainer
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = appLanguage.pick(comparison.summaryTh, comparison.summaryEn),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (comparison.isCvdConfusionRisk) {
+                            adaptiveColors.onWarningContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        }
+                    )
+                    val riskText = appLanguage.pick(
+                        comparison.riskWarningTh.orEmpty(),
+                        comparison.riskWarningEn.orEmpty()
+                    )
+                    if (riskText.isNotBlank()) {
+                        Text(
+                            text = riskText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = adaptiveColors.onWarningContainer
+                        )
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = onSpeakComparison,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("preview_compare_speak_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                FitSingleLineText(
+                    text = appLanguage.pickPrimary("ฟังผลเปรียบเทียบสี A กับ B", "Speak Comparison (A vs B)"),
+                    style = MaterialTheme.typography.labelLarge,
+                    minFontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun HighlightColorSelectorRow(
+    selectedColor: ColorFamily,
+    appLanguage: AppLanguage = AppLanguage.THAI,
+    onSelectColor: (ColorFamily) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        FitSingleLineText(
+            text = appLanguage.pick("เลือกสีที่ต้องการให้สว่างเด่น:", "Highlight target color:"),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+            minFontSize = 9.5.sp
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ColorHighlighterEngine.highlightableColors.forEach { family ->
+                val isSelected = selectedColor == family
+                val swatchRgb = remember(family) { ColorHighlighterEngine.swatchRgbFor(family) }
+                Surface(
+                    selected = isSelected,
+                    onClick = { onSelectColor(family) },
+                    shape = RoundedCornerShape(50),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    contentColor = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    border = BorderStroke(
+                        width = if (isSelected) 1.8.dp else 1.dp,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                        }
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 38.dp)
+                        .testTag("highlight_color_${family.name.lowercase()}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(Color(swatchRgb))
+                                .border(1.dp, Color.White, CircleShape)
+                        )
+                        FitSingleLineText(
+                            text = appLanguage.pickPrimary(family.labelTh, family.labelEn),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            minFontSize = 9.sp
+                        )
+                    }
+                }
             }
         }
     }
@@ -1640,15 +2332,19 @@ fun VisionFilterControlCard(
     visionProfile: ColorVisionProfile,
     cameraVisionMode: CameraVisionMode,
     severityLevel: Float,
+    highlightTargetColor: ColorFamily = ColorFamily.RED,
+    appLanguage: AppLanguage = AppLanguage.THAI,
     onSelectMode: (CameraVisionMode) -> Unit,
     onChangeSeverity: (Float) -> Unit,
+    onSelectHighlightColor: (ColorFamily) -> Unit = {},
     onSelectProfile: (ColorVisionProfile) -> Unit
 ) {
     val pct = (severityLevel * 100f).roundToInt()
     val isFilterActive = cameraVisionMode != CameraVisionMode.ORIGINAL
+    val isHighlightMode = cameraVisionMode == CameraVisionMode.HIGHLIGHT
     var showProfilePicker by remember { mutableStateOf(false) }
 
-    val effectiveExpanded = isFilterActive &&
+    val effectiveExpanded = isFilterActive && !isHighlightMode &&
         (showProfilePicker || (cameraVisionMode == CameraVisionMode.SIMULATE && visionProfile == ColorVisionProfile.NONE))
 
     Card(
@@ -1671,171 +2367,251 @@ fun VisionFilterControlCard(
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Single-line compact mode strip
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CameraVisionMode.entries.forEach { mode ->
-                    val modeIcon = when (mode) {
-                        CameraVisionMode.ORIGINAL -> Icons.Rounded.Image
-                        CameraVisionMode.DALTONIZE -> Icons.Rounded.AutoFixHigh
-                        CameraVisionMode.SIMULATE -> Icons.Rounded.RemoveRedEye
+            // Balanced 2x2 responsive mode selector grid so every label stays single-line even at 320dp
+            val modeRows = remember { CameraVisionMode.entries.chunked(2) }
+            modeRows.forEach { rowModes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rowModes.forEach { mode ->
+                        val modeIcon = when (mode) {
+                            CameraVisionMode.ORIGINAL -> Icons.Rounded.Image
+                            CameraVisionMode.DALTONIZE -> Icons.Rounded.AutoFixHigh
+                            CameraVisionMode.HIGHLIGHT -> Icons.Rounded.FilterCenterFocus
+                            CameraVisionMode.SIMULATE -> Icons.Rounded.RemoveRedEye
+                        }
+                        val shortLabel = when (mode) {
+                            CameraVisionMode.ORIGINAL -> appLanguage.pickPrimary("สีจริง", "Original")
+                            CameraVisionMode.DALTONIZE -> appLanguage.pickPrimary("ช่วยแยกสี", "Color Aid")
+                            CameraVisionMode.HIGHLIGHT -> appLanguage.pickPrimary("เน้นสีที่หา", "Find Color")
+                            CameraVisionMode.SIMULATE -> appLanguage.pickPrimary("จำลองตาบอดสี", "Simulate")
+                        }
+                        val isSelected = cameraVisionMode == mode
+                        Surface(
+                            selected = isSelected,
+                            onClick = { onSelectMode(mode) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                            },
+                            contentColor = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 38.dp)
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }
+                                .testTag("vision_mode_${mode.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = modeIcon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                FitSingleLineText(
+                                    text = shortLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    minFontSize = 9.sp,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                            }
+                        }
                     }
-                    val shortLabel = when (mode) {
-                        CameraVisionMode.ORIGINAL -> "สีจริง"
-                        CameraVisionMode.DALTONIZE -> "ช่วยแยกสี"
-                        CameraVisionMode.SIMULATE -> "จำลองตาบอดสี"
-                    }
-                    FilterChip(
-                        selected = cameraVisionMode == mode,
-                        onClick = { onSelectMode(mode) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = modeIcon,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = shortLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 36.dp)
-                            .testTag("vision_mode_${mode.id}")
-                    )
                 }
             }
 
             if (isFilterActive) {
-                // Compact single-line Profile Toggle + Inline Intensity Slider
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        onClick = { showProfilePicker = !showProfilePicker },
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary,
-                        modifier = Modifier.heightIn(min = 36.dp)
+                if (isHighlightMode) {
+                    HighlightColorSelectorRow(
+                        selectedColor = highlightTargetColor,
+                        appLanguage = appLanguage,
+                        onSelectColor = onSelectHighlightColor
+                    )
+                } else {
+                    // Constant-width Profile Picker bar + Fixed-width % readout
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            onClick = { showProfilePicker = !showProfilePicker },
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                                .testTag("vision_profile_picker_button")
                         ) {
-                            Text(
-                                text = if (visionProfile == ColorVisionProfile.ACHROMATOPSIA) {
-                                    "ขาว-ดำ"
-                                } else {
-                                    visionProfile.titleEn
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                            Icon(
-                                imageVector = if (effectiveExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                contentDescription = "เลือกชนิดตาบอดสี",
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (visionProfile == ColorVisionProfile.ACHROMATOPSIA) {
+                                            Icons.Rounded.Contrast
+                                        } else {
+                                            Icons.Rounded.Visibility
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    FitSingleLineText(
+                                        text = appLanguage.pickPrimary(visionProfile.titleTh, visionProfile.titleEn),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        minFontSize = 10.sp,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (effectiveExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    contentDescription = appLanguage.pickPrimary("เลือกชนิดตาบอดสี", "Pick CVD profile"),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .width(56.dp)
+                                .heightIn(min = 42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                FitSingleLineText(
+                                    text = "$pct%",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontFamily = MonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    minFontSize = 10.sp,
+                                    modifier = Modifier.testTag("severity_percent_badge")
+                                )
+                            }
                         }
                     }
-
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-
-                    Slider(
-                        value = severityLevel,
-                        onValueChange = onChangeSeverity,
-                        valueRange = 0.1f..1.0f,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(30.dp)
-                            .testTag("severity_compensation_slider")
-                    )
-
-                    Text(
-                        text = "$pct%",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
 
+                // Full-width Intensity Slider + -10% / +10% quick steppers
+                SeverityIntensityControlRow(
+                    severityLevel = severityLevel,
+                    appLanguage = appLanguage,
+                    onChangeSeverity = onChangeSeverity
+                )
+
                 AnimatedVisibility(visible = effectiveExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val quickProfiles = listOf(
+                            ColorVisionProfile.PROTAN to "Protan",
+                            ColorVisionProfile.DEUTAN to "Deutan",
+                            ColorVisionProfile.TRITAN to "Tritan",
+                            ColorVisionProfile.ACHROMATOPSIA to appLanguage.pickPrimary("ขาว-ดำ", "Mono"),
+                            ColorVisionProfile.NONE to appLanguage.pickPrimary("ทั่วไป", "Normal")
+                        )
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val quickProfiles = listOf(
-                                ColorVisionProfile.PROTAN to "Protan",
-                                ColorVisionProfile.DEUTAN to "Deutan",
-                                ColorVisionProfile.TRITAN to "Tritan",
-                                ColorVisionProfile.ACHROMATOPSIA to "ขาว-ดำ",
-                                ColorVisionProfile.NONE to "ทั่วไป"
-                            )
                             quickProfiles.forEach { (prof, label) ->
-                                FilterChip(
-                                    selected = visionProfile == prof,
+                                val isChosen = visionProfile == prof
+                                Surface(
+                                    selected = isChosen,
                                     onClick = {
                                         onSelectProfile(prof)
                                         showProfilePicker = false
                                     },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = if (prof == ColorVisionProfile.ACHROMATOPSIA) {
-                                                Icons.Rounded.Contrast
-                                            } else {
-                                                Icons.Rounded.Visibility
-                                            },
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp)
-                                        )
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isChosen) {
+                                        MaterialTheme.colorScheme.secondary
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
                                     },
-                                    label = {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1
-                                        )
+                                    contentColor = if (isChosen) {
+                                        MaterialTheme.colorScheme.onSecondary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
                                     },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
-                                        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondary
+                                    border = BorderStroke(
+                                        width = if (isChosen) 1.5.dp else 1.dp,
+                                        color = if (isChosen) {
+                                            MaterialTheme.colorScheme.secondary
+                                        } else {
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                                        }
                                     ),
                                     modifier = Modifier
-                                        .heightIn(min = 36.dp)
+                                        .weight(1f)
+                                        .heightIn(min = 42.dp)
+                                        .semantics {
+                                            role = Role.Tab
+                                            selected = isChosen
+                                        }
                                         .testTag("scan_profile_chip_${prof.id}")
-                                )
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        FitSingleLineText(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
+                                            textAlign = TextAlign.Center,
+                                            minFontSize = 8.5.sp
+                                        )
+                                    }
+                                }
                             }
                         }
 
                         if (cameraVisionMode == CameraVisionMode.SIMULATE && visionProfile == ColorVisionProfile.NONE) {
                             Text(
-                                text = "เลือก Protan, Deutan, Tritan หรือ ขาว-ดำ เพื่อดูการจำลอง",
+                                text = appLanguage.pickPrimary(
+                                    "เลือก Protan, Deutan, Tritan หรือ ขาว-ดำ เพื่อดูการจำลอง",
+                                    "Choose Protan, Deutan, Tritan, or Mono to simulate"
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
@@ -1849,13 +2625,72 @@ fun VisionFilterControlCard(
 }
 
 @Composable
+fun SeverityIntensityControlRow(
+    severityLevel: Float,
+    appLanguage: AppLanguage = AppLanguage.THAI,
+    onChangeSeverity: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        FilledTonalIconButton(
+            onClick = {
+                val stepped = (((severityLevel * 10f).roundToInt() - 1) / 10f).coerceIn(0.1f, 1.0f)
+                onChangeSeverity(stepped)
+            },
+            enabled = severityLevel > 0.11f,
+            modifier = Modifier.testTag("severity_decrease_button")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Remove,
+                contentDescription = appLanguage.pickPrimary("ลดระดับ 10%", "Decrease intensity 10%"),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Slider(
+            value = severityLevel,
+            onValueChange = { raw ->
+                val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.1f, 1.0f)
+                onChangeSeverity(snapped)
+            },
+            valueRange = 0.1f..1.0f,
+            steps = 8,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("severity_compensation_slider")
+        )
+
+        FilledTonalIconButton(
+            onClick = {
+                val stepped = (((severityLevel * 10f).roundToInt() + 1) / 10f).coerceIn(0.1f, 1.0f)
+                onChangeSeverity(stepped)
+            },
+            enabled = severityLevel < 0.99f,
+            modifier = Modifier.testTag("severity_increase_button")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = appLanguage.pickPrimary("เพิ่มระดับ 10%", "Increase intensity 10%"),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun ScanErrorOnlySection(
     messageTh: String,
+    appLanguage: AppLanguage = AppLanguage.THAI,
     onRetryCamera: () -> Unit,
     onOpenGallery: () -> Unit
 ) {
     Column(
         modifier = Modifier
+            .widthIn(max = 520.dp)
             .fillMaxSize()
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1875,16 +2710,41 @@ private fun ScanErrorOnlySection(
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onOpenGallery, modifier = Modifier.heightIn(min = 50.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = onOpenGallery,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 50.dp)
+            ) {
                 Icon(Icons.Rounded.PhotoLibrary, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("เลือกรูปจาก Gallery")
+                FitSingleLineText(
+                    text = appLanguage.pickPrimary("เลือกรูปจาก Gallery", "Pick Photo"),
+                    style = MaterialTheme.typography.labelLarge,
+                    minFontSize = 10.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
             }
-            Button(onClick = onRetryCamera, modifier = Modifier.heightIn(min = 50.dp)) {
+            Button(
+                onClick = onRetryCamera,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 50.dp)
+            ) {
                 Icon(Icons.Rounded.CameraAlt, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("เปิดกล้องใหม่")
+                FitSingleLineText(
+                    text = appLanguage.pickPrimary("เปิดกล้องใหม่", "Retry Camera"),
+                    style = MaterialTheme.typography.labelLarge,
+                    minFontSize = 10.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
             }
         }
     }
