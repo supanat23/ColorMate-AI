@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -91,8 +93,10 @@ import com.example.ui.components.ColorAddGraphicSymbol
 import com.example.ui.components.ColorSwatchBadge
 import com.example.ui.components.FitSingleLineText
 import com.example.ui.components.ScreenTopBar
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 import com.example.ui.theme.MonoFontFamily
 import java.io.File
 import java.text.SimpleDateFormat
@@ -127,6 +131,7 @@ fun ScanHistoryScreen(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
 
     val availableColorFamilies = remember(historyEntries) {
         historyEntries.map { it.colorFamily }.distinct()
@@ -158,10 +163,13 @@ fun ScanHistoryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
     ) {
+        ColorMateAtmosphericBackdrop()
+
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             ScreenTopBar(
@@ -203,16 +211,17 @@ fun ScanHistoryScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = CircleShape,
+                        color = midnight.cobaltIconBg,
+                        border = BorderStroke(1.5.dp, midnight.cobaltTileBorder),
                         modifier = Modifier.size(84.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.History,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(42.dp)
+                                tint = Color.White,
+                                modifier = Modifier.size(40.dp)
                             )
                         }
                     }
@@ -223,6 +232,7 @@ fun ScanHistoryScreen(
                             "No Saved Scans Yet"
                         ),
                         style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
@@ -240,8 +250,12 @@ fun ScanHistoryScreen(
                     Button(
                         onClick = onOpenScan,
                         shape = MaterialTheme.shapes.large,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = midnight.ctaGradientEnd,
+                            contentColor = midnight.ctaContentColor
+                        ),
                         modifier = Modifier
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = 54.dp)
                             .testTag("history_empty_scan_button")
                     ) {
                         Icon(Icons.Rounded.CameraAlt, contentDescription = null)
@@ -249,6 +263,7 @@ fun ScanHistoryScreen(
                         FitSingleLineText(
                             text = appLanguage.pick("เริ่มสแกนสีเลย", "Scan a Color Now"),
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                             minFontSize = 12.sp
                         )
                     }
@@ -822,6 +837,10 @@ private fun ScanHistoryItemCard(
                     ) {
                         Button(
                             onClick = onSpeak,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = LocalMidnightUiPalette.current.navActivePill,
+                                contentColor = Color.White
+                            ),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)

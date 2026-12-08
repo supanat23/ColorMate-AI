@@ -600,7 +600,7 @@ fun ScreenTopBar(
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        color = Color(0xFF071020),
         tonalElevation = 0.dp
     ) {
         Column {
@@ -616,26 +616,32 @@ fun ScreenTopBar(
                     modifier = Modifier.weight(1f)
                 ) {
                     if (onBack != null) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("top_bar_back_button")
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "ย้อนกลับ",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("top_bar_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "ย้อนกลับ",
+                                    tint = Color.White
+                                )
+                            }
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         FitSingleLineText(
                             text = titleTh,
                             style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
                             minFontSize = 14.5.sp
                         )
                         if (!subtitleEn.isNullOrBlank()) {
@@ -652,7 +658,7 @@ fun ScreenTopBar(
                     trailingContent()
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
         }
     }
 }

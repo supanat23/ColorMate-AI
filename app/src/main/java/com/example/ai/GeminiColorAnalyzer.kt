@@ -4,14 +4,12 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.example.color.ColorAddCatalog
 import com.example.color.ColorConfusionDetector
-import com.example.color.FruitRipenessAnalyzer
 import com.example.model.ColorAnalysisResult
 import com.example.model.ColorFamily
 import com.example.model.ColorVisionProfile
 import com.example.model.DetectedColorChip
 import com.example.model.LightingCondition
 import com.example.model.PixelSampleResult
-import com.example.model.RipenessStage
 import com.example.model.ShadeIntensity
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
@@ -89,16 +87,7 @@ class GeminiColorAnalyzer : ColorAnalysisService {
                 description = "Up to 3 other prominent color families visible elsewhere in the image"
             ),
             "analysisNoteTh" to Schema.string(description = "Concise 1-2 sentence Thai explanation of the color and lighting"),
-            "analysisNoteEn" to Schema.string(description = "Concise 1-2 sentence English explanation of the color and lighting"),
-            "isFruit" to Schema.boolean(description = "True if the target object at X,Y is a fruit or edible produce whose color reflects ripeness"),
-            "fruitNameTh" to Schema.string(description = "Fruit name in Thai if isFruit is true, else empty string"),
-            "fruitNameEn" to Schema.string(description = "Fruit name in English if isFruit is true, else empty string"),
-            "ripenessStage" to Schema.enumeration(
-                values = listOf("UNRIPE", "TURNING", "RIPE", "OVERRIPE", "NOT_APPLICABLE"),
-                description = "Estimated fruit ripeness stage based on detected color and appearance"
-            ),
-            "ripenessDetailTh" to Schema.string(description = "Short Thai explanation of ripeness based on color (e.g. เปลือกสีเขียว ยังไม่สุก), or empty if not a fruit"),
-            "ripenessDetailEn" to Schema.string(description = "Short English explanation of ripeness based on color (e.g. Green peel indicates unripe fruit), or empty if not a fruit")
+            "analysisNoteEn" to Schema.string(description = "Concise 1-2 sentence English explanation of the color and lighting")
         )
     )
 
@@ -155,7 +144,13 @@ class GeminiColorAnalyzer : ColorAnalysisService {
             5. Rate confidence honestly (0.0 to 1.0). Lower confidence (< 0.65) if lighting is harsh, very dark, shadowed, or ambiguous.
             6. List up to 3 other distinct color families visible in the image (secondaryColorFamilies) to assist with color confusion alerts.
             7. Write analysisNoteTh (polite Thai) and analysisNoteEn (clear English) explaining the color and lighting.
-            8. If the object at X=$xPct%, Y=$yPct% is a fruit (such as banana/กล้วย, mango/มะม่วง, papaya/มะละกอ, tomato/มะเขือเทศ, avocado/อะโวคาโด, orange/ส้ม, pineapple/สับปะรด, strawberry, apple, durian, mangosteen, etc.), set isFruit=true, identify fruitNameTh and fruitNameEn, classify ripenessStage (UNRIPE, TURNING, RIPE, OVERRIPE) based on its detected skin/flesh color, and give practical ripeness guidance in ripenessDetailTh and ripenessDetailEn. Otherwise set isFruit=false and ripenessStage=NOT_APPLICABLE.
+
+            IMPORTANT:
+            - This task is for color recognition, not fruit ripeness analysis.
+            - Do not estimate or classify whether an object or food is ripe, unripe, or overripe.
+            - Do not infer fruit ripeness from color alone.
+            - The application handles optional fruit analysis separately when the user explicitly chooses a fruit.
+            - Continue to identify the visible target object or surface when reasonably possible, but do not provide any fruit ripeness judgment.
         """.trimIndent()
 
         val visionPrompt = content {
@@ -195,47 +190,6 @@ class GeminiColorAnalyzer : ColorAnalysisService {
         val lightingQuality = json.optString("lightingQuality", "GOOD")
         val analysisNoteTh = json.optString("analysisNoteTh", "").trim()
         val analysisNoteEn = json.optString("analysisNoteEn", "").trim()
-        val isFruit = json.optBoolean("isFruit", false)
-        val fruitNameTh = json.optString("fruitNameTh", "").trim()
-        val fruitNameEn = json.optString("fruitNameEn", "").trim()
-        val rawRipenessStage = json.optString("ripenessStage", "NOT_APPLICABLE")
-        val ripenessDetailTh = json.optString("ripenessDetailTh", "").trim()
-        val ripenessDetailEn = json.optString("ripenessDetailEn", "").trim()
-
-        val matchedCatalogFruit = FruitRipenessAnalyzer.detectFruitFromObjectName(
-            objectNameTh = fruitNameTh.ifBlank { objectNameTh },
-            objectNameEn = fruitNameEn.ifBlank { objectNameEn }
-        )
-
-        val fruitRipeness = when {
-            isFruit || matchedCatalogFruit != null -> {
-                val aiStage = RipenessStage.fromStringOrNull(rawRipenessStage)
-                if (aiStage != null) {
-                    FruitRipenessAnalyzer.buildFromAi(
-                        fruitNameTh = fruitNameTh.ifBlank { matchedCatalogFruit?.nameTh ?: objectNameTh },
-                        fruitNameEn = fruitNameEn.ifBlank { matchedCatalogFruit?.nameEn ?: objectNameEn },
-                        detectedColorTh = colorNameTh,
-                        detectedColorEn = colorNameEn,
-                        stage = aiStage,
-                        adviceTh = ripenessDetailTh,
-                        adviceEn = ripenessDetailEn
-                    )
-                } else if (matchedCatalogFruit != null) {
-                    FruitRipenessAnalyzer.evaluateByColor(
-                        fruitType = matchedCatalogFruit,
-                        family = family,
-                        shade = shade,
-                        hue = pixelSample.hue,
-                        value = pixelSample.value,
-                        detectedColorTh = colorNameTh,
-                        detectedColorEn = colorNameEn
-                    )
-                } else {
-                    null
-                }
-            }
-            else -> null
-        }
 
         val effectiveLighting = when {
             pixelSample.lightingCondition != LightingCondition.NORMAL -> pixelSample.lightingCondition
@@ -330,7 +284,7 @@ class GeminiColorAnalyzer : ColorAnalysisService {
             lightingWarningEn = effectiveLighting.warningEn,
             analysisNoteEn = analysisNoteEn,
             disclaimerEn = "Color names and symbols are estimated from pixel telemetry and AI. Lighting and white balance may affect appearance.",
-            fruitRipeness = fruitRipeness
+            fruitRipeness = null
         )
     }
 

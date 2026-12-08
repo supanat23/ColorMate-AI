@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.firebase.configureAppCheck
 import com.example.haptic.ScanHapticPattern
 import com.example.model.AppLanguage
+import com.example.ui.components.ColorMateBottomNavigationBar
 import com.example.ui.components.ColorMateNavigationRail
 import com.example.ui.screens.ColorAlertScreen
 import com.example.ui.screens.ColorLearningScreen
@@ -175,6 +179,14 @@ fun ColorMateAdaptiveShell(
         currentRoute != AppRoutes.SPLASH &&
         currentRoute != AppRoutes.ONBOARDING
 
+    val showBottomBar = !showRail && currentRoute in setOf(
+        AppRoutes.HOME,
+        AppRoutes.HISTORY,
+        AppRoutes.LEARNING,
+        AppRoutes.SETTINGS,
+        AppRoutes.COLOR_ALERT
+    )
+
     if (showRail) {
         Row(
             modifier = Modifier
@@ -197,8 +209,33 @@ fun ColorMateAdaptiveShell(
                 content()
             }
         }
+    } else if (showBottomBar) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .consumeWindowInsets(WindowInsets.navigationBars)
+            ) {
+                content()
+            }
+            ColorMateBottomNavigationBar(
+                currentRoute = currentRoute,
+                appLanguage = appLanguage,
+                historyCount = historyCount,
+                onNavigate = onNavigateRail
+            )
+        }
     } else {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
             content()
         }
     }

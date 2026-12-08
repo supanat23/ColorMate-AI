@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -62,7 +65,9 @@ import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.FitSingleLineText
 import com.example.ui.components.LanguageSegmentedRow
 import com.example.ui.components.ScreenTopBar
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 import com.example.viewmodel.UpdateCheckUiState
 import kotlin.math.abs
 
@@ -92,6 +97,7 @@ fun SettingsScreen(
     val effectiveUpdateExpanded = updateSectionExpanded || updateState !is UpdateCheckUiState.Idle
     val lang = preferences.appLanguage
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
 
     val fontOptions = listOf(
         0.85f to "เล็ก" to "XS",
@@ -100,13 +106,18 @@ fun SettingsScreen(
         1.4f to "ใหญ่มาก" to "XL"
     )
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        ColorMateAtmosphericBackdrop()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         ScreenTopBar(
             titleTh = lang.pickPrimary("ตั้งค่าแอปพลิเคชัน", "App Settings"),
             subtitleEn = lang.pickSecondaryOrNull("ภาษา เสียง ตัวอักษร และการแจ้งเตือน", "Language, Voice & Accessibility"),
@@ -238,6 +249,11 @@ fun SettingsScreen(
                 Button(
                     onClick = onTestThaiVoice,
                     enabled = preferences.voiceEnabled,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = midnight.navActivePill,
+                        contentColor = Color.White
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -322,20 +338,20 @@ fun SettingsScreen(
                         Surface(
                             selected = isSelected,
                             onClick = { onSetFontScale(scale) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(50),
                             color = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer
+                                midnight.navActivePill
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                Color(0xFF0C162B)
                             },
                             contentColor = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+                                Color.White
                             } else {
-                                MaterialTheme.colorScheme.onSurface
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                color = if (isSelected) midnight.cobaltTileBorder else MaterialTheme.colorScheme.outline
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -563,6 +579,7 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+        }
         }
     }
 

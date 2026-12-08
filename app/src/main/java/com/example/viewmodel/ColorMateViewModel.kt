@@ -186,6 +186,8 @@ class ColorMateViewModel(
     ) {
         val clampedX = initialNormX.coerceIn(0.02f, 0.98f)
         val clampedY = initialNormY.coerceIn(0.02f, 0.98f)
+        // Reset fruit selection when starting a new image so color analysis stays default
+        _selectedFruit.value = null
         _dualCompareState.value = DualCompareState()
         viewModelScope.launch {
             val prepared = withContext(Dispatchers.Default) {
@@ -374,6 +376,7 @@ class ColorMateViewModel(
         _selectedFruit.value = fruit
         val ready = _resultState.value as? ResultUiState.Ready ?: return
         val activeResult = ready.result
+        // Evaluate ripeness only when user explicitly selects a fruit
         val updatedRipeness = fruit?.let { selected ->
             FruitRipenessAnalyzer.evaluateByColor(
                 fruitType = selected,
@@ -384,9 +387,8 @@ class ColorMateViewModel(
                 isManualSelection = true
             )
         }
+        // Keep original objectName so clearing fruit selection reverts cleanly
         val updatedResult = activeResult.copy(
-            objectNameTh = fruit?.nameTh ?: activeResult.objectNameTh,
-            objectNameEn = fruit?.nameEn ?: activeResult.objectNameEn,
             fruitRipeness = updatedRipeness
         )
         _resultState.value = ready.copy(result = updatedResult)
@@ -479,11 +481,9 @@ class ColorMateViewModel(
                 }
             }
 
-            // If the user explicitly chose a fruit before analyzing, ensure ripeness matches that fruit
+            // Evaluate ripeness only when user explicitly selected a fruit
             val finalResult = if (activeFruit != null) {
                 rawResult.copy(
-                    objectNameTh = activeFruit.nameTh,
-                    objectNameEn = activeFruit.nameEn,
                     fruitRipeness = FruitRipenessAnalyzer.evaluate(
                         fruitType = activeFruit,
                         pixelSample = pixelSample,
@@ -491,7 +491,9 @@ class ColorMateViewModel(
                     )
                 )
             } else {
-                rawResult
+                rawResult.copy(
+                    fruitRipeness = null
+                )
             }
 
             emitAnalysisReady(bitmap, normX, normY, pixelSample, finalResult, currentPrefs, onSuccessNavigateToResult)

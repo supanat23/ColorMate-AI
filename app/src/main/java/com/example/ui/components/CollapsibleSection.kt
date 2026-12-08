@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -55,7 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -71,6 +75,7 @@ import com.example.model.FruitRipenessAssessment
 import com.example.model.FruitType
 import com.example.model.RipenessStage
 import com.example.ui.theme.LocalAdaptiveColors
+import com.example.ui.theme.LocalMidnightUiPalette
 
 /**
  * Clean header-first accordion card: displays only a crisp topic header & summary badge by default,
@@ -103,10 +108,12 @@ fun ExpandableSectionCard(
         onToggleExpand?.invoke(next)
     }
 
+    val midnight = LocalMidnightUiPalette.current
+
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(1.dp, borderColor.copy(alpha = 0.85f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -115,7 +122,7 @@ fun ExpandableSectionCard(
                 color = Color.Transparent,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 56.dp)
                     .let { if (headerTestTag != null) it.testTag(headerTestTag) else it }
             ) {
                 Row(
@@ -123,20 +130,21 @@ fun ExpandableSectionCard(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (icon != null) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(34.dp)
+                            shape = CircleShape,
+                            color = midnight.cobaltIconBg.copy(alpha = 0.9f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                            modifier = Modifier.size(38.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
@@ -163,15 +171,16 @@ fun ExpandableSectionCard(
                     if (!summaryBadge.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.secondaryContainer
+                            color = midnight.navActivePill.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                         ) {
                             FitSingleLineText(
                                 text = summaryBadge,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = Color.White,
                                 fontWeight = FontWeight.SemiBold,
                                 minFontSize = 9.sp,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -183,7 +192,7 @@ fun ExpandableSectionCard(
                     Icon(
                         imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                         contentDescription = if (isExpanded) "ย่อหัวข้อ" else "ขยายหัวข้อ",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -199,7 +208,7 @@ fun ExpandableSectionCard(
                         .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                     content()
                 }
             }
@@ -216,7 +225,7 @@ fun LanguageSegmentedRow(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppLanguage.entries.forEach { lang ->
@@ -232,40 +241,126 @@ fun LanguageSegmentedRow(
             Surface(
                 selected = isSelected,
                 onClick = { onSelectLanguage(lang) },
-                shape = if (compact) RoundedCornerShape(50) else RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(50),
                 color = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
+                    Color.White
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    Color(0xFF0C162B)
                 },
                 contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimary
+                    Color(0xFF090D16)
                 } else {
-                    MaterialTheme.colorScheme.onSurface
+                    Color(0xFFE2E8F0)
                 },
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.outline
                 ),
                 modifier = Modifier
                     .let { if (compact) it else it.weight(1f) }
-                    .heightIn(min = if (compact) 36.dp else 46.dp)
+                    .heightIn(min = if (compact) 36.dp else 44.dp)
                     .semantics {
                         role = Role.Tab
                         selected = isSelected
                     }
                     .testTag("lang_option_${lang.id}")
             ) {
-                FitSingleLineText(
-                    text = label,
-                    style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    minFontSize = 9.sp,
+                Row(
                     modifier = Modifier.padding(
-                        horizontal = if (compact) 8.dp else 6.dp,
-                        vertical = if (compact) 7.dp else 10.dp
+                        horizontal = if (compact) 10.dp else 12.dp,
+                        vertical = if (compact) 7.dp else 9.dp
+                    ),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!compact) {
+                        LanguageCircularFlagBadge(
+                            language = lang,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    FitSingleLineText(
+                        text = label,
+                        style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        minFontSize = 9.sp
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageCircularFlagBadge(
+    language: AppLanguage,
+    modifier: Modifier = Modifier
+) {
+    Canvas(
+        modifier = modifier
+            .clip(CircleShape)
+            .border(0.75.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+    ) {
+        val w = size.width
+        val h = size.height
+        when (language) {
+            AppLanguage.THAI -> {
+                // Thai 5-stripe horizontal ratio (1:1:2:1:1)
+                val unit = h / 6f
+                drawRect(color = Color(0xFFA51931), topLeft = Offset.Zero, size = Size(w, unit))
+                drawRect(color = Color(0xFFFFFFFF), topLeft = Offset(0f, unit), size = Size(w, unit))
+                drawRect(color = Color(0xFF2D2A4A), topLeft = Offset(0f, unit * 2f), size = Size(w, unit * 2f))
+                drawRect(color = Color(0xFFFFFFFF), topLeft = Offset(0f, unit * 4f), size = Size(w, unit))
+                drawRect(color = Color(0xFFA51931), topLeft = Offset(0f, unit * 5f), size = Size(w, unit))
+            }
+            AppLanguage.ENGLISH -> {
+                // Crisp UK Union badge
+                drawRect(color = Color(0xFF012169), topLeft = Offset.Zero, size = size)
+                drawLine(
+                    color = Color.White,
+                    start = Offset.Zero,
+                    end = Offset(w, h),
+                    strokeWidth = w * 0.22f
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(w, 0f),
+                    end = Offset(0f, h),
+                    strokeWidth = w * 0.22f
+                )
+                drawLine(
+                    color = Color(0xFFC8102E),
+                    start = Offset.Zero,
+                    end = Offset(w, h),
+                    strokeWidth = w * 0.09f
+                )
+                drawLine(
+                    color = Color(0xFFC8102E),
+                    start = Offset(w, 0f),
+                    end = Offset(0f, h),
+                    strokeWidth = w * 0.09f
+                )
+                drawRect(
+                    color = Color.White,
+                    topLeft = Offset(w * 0.36f, 0f),
+                    size = Size(w * 0.28f, h)
+                )
+                drawRect(
+                    color = Color.White,
+                    topLeft = Offset(0f, h * 0.36f),
+                    size = Size(w, h * 0.28f)
+                )
+                drawRect(
+                    color = Color(0xFFC8102E),
+                    topLeft = Offset(w * 0.41f, 0f),
+                    size = Size(w * 0.18f, h)
+                )
+                drawRect(
+                    color = Color(0xFFC8102E),
+                    topLeft = Offset(0f, h * 0.41f),
+                    size = Size(w, h * 0.18f)
                 )
             }
         }
@@ -569,25 +664,38 @@ fun FruitSelectorStrip(
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        // Default option: normal color analysis without fruit ripeness analysis
         FilterChip(
             selected = selectedFruit == null,
             onClick = { onSelectFruit(null) },
             label = {
                 FitSingleLineText(
-                    text = appLanguage.pick("อัตโนมัติ (AI)", "Auto"),
+                    text = appLanguage.pick(
+                        "ไม่วิเคราะห์ผลไม้",
+                        "Color only"
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     minFontSize = 9.5.sp
                 )
             },
             modifier = Modifier.testTag("scan_fruit_chip_auto")
         )
+
+        // Fruit analysis starts only when the user explicitly selects a fruit
         FruitType.entries.forEach { fruit ->
             FilterChip(
                 selected = selectedFruit == fruit,
-                onClick = { onSelectFruit(if (selectedFruit == fruit) null else fruit) },
+                onClick = {
+                    onSelectFruit(
+                        if (selectedFruit == fruit) null else fruit
+                    )
+                },
                 label = {
                     FitSingleLineText(
-                        text = appLanguage.pick(fruit.nameTh, fruit.nameEn),
+                        text = appLanguage.pick(
+                            fruit.nameTh,
+                            fruit.nameEn
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         minFontSize = 9.5.sp
                     )

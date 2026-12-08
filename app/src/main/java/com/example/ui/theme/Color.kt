@@ -12,14 +12,15 @@ val MutedInk = Color(0xFF334155)
 val OutlineSubtle = Color(0xFF64748B)
 val OutlineStrong = Color(0xFF1E293B)
 
-// Dark mode shared neutral surfaces (stepped luminance contrast)
-val DarkBackground = Color(0xFF05080F)
-val DarkSurface = Color(0xFF111827)
-val DarkSurfaceVariant = Color(0xFF1F2937)
+// Dark mode shared neutral surfaces — Midnight Navy aesthetic with stepped luminance contrast
+val DarkBackground = Color(0xFF060D1A)
+val DarkSurface = Color(0xFF0F1A30)
+val DarkSurfaceVariant = Color(0xFF152440)
+val DarkNavDock = Color(0xFF0A1324)
 val DarkText = Color(0xFFFFFFFF)
-val DarkMutedText = Color(0xFFE2E8F0)
-val DarkOutline = Color(0xFF94A3B8)
-val DarkOutlineStrong = Color(0xFFE2E8F0)
+val DarkMutedText = Color(0xFF9EB0CF)
+val DarkOutline = Color(0xFF283D63)
+val DarkOutlineStrong = Color(0xFF476699)
 
 // Legacy aliases kept for compatibility
 val SkyBlueContainer = Color(0xFFE4F3FC)
@@ -55,6 +56,106 @@ data class AdaptiveSemanticColors(
     val onErrorContainer: Color,
     val paletteSummaryTh: String
 )
+
+data class MidnightUiPalette(
+    val ctaGradientStart: Color,
+    val ctaGradientEnd: Color,
+    val ctaContentColor: Color,
+    val ctaSubtextColor: Color,
+    val ctaCircleColor: Color,
+    val ctaSparkColor: Color,
+    val cobaltTileStart: Color,
+    val cobaltTileEnd: Color,
+    val cobaltTileBorder: Color,
+    val cobaltIconBg: Color,
+    val copperTileStart: Color,
+    val copperTileEnd: Color,
+    val copperTileBorder: Color,
+    val copperIconBg: Color,
+    val slateTileStart: Color,
+    val slateTileEnd: Color,
+    val slateTileBorder: Color,
+    val slateIconBg: Color,
+    val navActivePill: Color,
+    val navDockColor: Color,
+    val voiceOnBg: Color,
+    val voiceOnBorder: Color
+)
+
+fun midnightUiPaletteFor(profile: ColorVisionProfile): MidnightUiPalette = when (profile) {
+    ColorVisionProfile.TRITAN -> MidnightUiPalette(
+        ctaGradientStart = Color(0xFFFFF1F3),
+        ctaGradientEnd = Color(0xFFFFDCE2),
+        ctaContentColor = Color(0xFF280512),
+        ctaSubtextColor = Color(0xFF5D2136),
+        ctaCircleColor = Color(0xFFBE123C),
+        ctaSparkColor = Color(0xFF2DD4BF),
+        cobaltTileStart = Color(0xFF6B0F2B),
+        cobaltTileEnd = Color(0xFF9F1239),
+        cobaltTileBorder = Color(0xFFFB7185).copy(alpha = 0.45f),
+        cobaltIconBg = Color(0xFF4C0519),
+        copperTileStart = Color(0xFF0D4F4B),
+        copperTileEnd = Color(0xFF116963),
+        copperTileBorder = Color(0xFF5EEAD4).copy(alpha = 0.45f),
+        copperIconBg = Color(0xFF063633),
+        slateTileStart = Color(0xFF131D31),
+        slateTileEnd = Color(0xFF1B2945),
+        slateTileBorder = Color(0xFF334B75),
+        slateIconBg = Color(0xFF0C1526),
+        navActivePill = Color(0xFFBE123C),
+        navDockColor = DarkNavDock,
+        voiceOnBg = Color(0xFF0F4E4A),
+        voiceOnBorder = Color(0xFF2DD4BF)
+    )
+    ColorVisionProfile.ACHROMATOPSIA -> MidnightUiPalette(
+        ctaGradientStart = Color(0xFFFFFFFF),
+        ctaGradientEnd = Color(0xFFE5E7EB),
+        ctaContentColor = Color(0xFF090D16),
+        ctaSubtextColor = Color(0xFF374151),
+        ctaCircleColor = Color(0xFF1F2937),
+        ctaSparkColor = Color(0xFF6B7280),
+        cobaltTileStart = Color(0xFF222834),
+        cobaltTileEnd = Color(0xFF323A4A),
+        cobaltTileBorder = Color(0xFF9CA3AF).copy(alpha = 0.55f),
+        cobaltIconBg = Color(0xFF11151C),
+        copperTileStart = Color(0xFF343A46),
+        copperTileEnd = Color(0xFF474F5E),
+        copperTileBorder = Color(0xFFD1D5DB).copy(alpha = 0.55f),
+        copperIconBg = Color(0xFF1B1F27),
+        slateTileStart = Color(0xFF141820),
+        slateTileEnd = Color(0xFF1E2430),
+        slateTileBorder = Color(0xFF4B5563),
+        slateIconBg = Color(0xFF0B0E14),
+        navActivePill = Color(0xFF374151),
+        navDockColor = Color(0xFF0B0E15),
+        voiceOnBg = Color(0xFF2E3440),
+        voiceOnBorder = Color(0xFFD1D5DB)
+    )
+    else -> MidnightUiPalette(
+        ctaGradientStart = Color(0xFFF1F6FF),
+        ctaGradientEnd = Color(0xFFD9E8FF),
+        ctaContentColor = Color(0xFF091326),
+        ctaSubtextColor = Color(0xFF334766),
+        ctaCircleColor = Color(0xFF1A56DB),
+        ctaSparkColor = Color(0xFFFBBF24),
+        cobaltTileStart = Color(0xFF103078),
+        cobaltTileEnd = Color(0xFF1849B2),
+        cobaltTileBorder = Color(0xFF4F80EB).copy(alpha = 0.45f),
+        cobaltIconBg = Color(0xFF0B2259),
+        copperTileStart = Color(0xFF5A250B),
+        copperTileEnd = Color(0xFF7D3612),
+        copperTileBorder = Color(0xFFD97736).copy(alpha = 0.55f),
+        copperIconBg = Color(0xFF3E1907),
+        slateTileStart = Color(0xFF101C33),
+        slateTileEnd = Color(0xFF172847),
+        slateTileBorder = Color(0xFF314870),
+        slateIconBg = Color(0xFF0B1426),
+        navActivePill = Color(0xFF1D4ED8),
+        navDockColor = DarkNavDock,
+        voiceOnBg = Color(0xFF5E290C),
+        voiceOnBorder = Color(0xFFD97736)
+    )
+}
 
 fun adaptiveSemanticColorsFor(
     profile: ColorVisionProfile,

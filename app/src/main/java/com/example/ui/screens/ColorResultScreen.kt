@@ -60,6 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -84,8 +85,10 @@ import com.example.ui.components.FitSingleLineText
 import com.example.ui.components.FruitRipenessCard
 import com.example.ui.components.InteractivePhotoCrosshairBox
 import com.example.ui.components.ScreenTopBar
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 import com.example.ui.theme.MonoFontFamily
 import com.example.viewmodel.ResultUiState
 import kotlin.math.roundToInt
@@ -124,15 +127,19 @@ fun ColorResultScreen(
     val clipboard = LocalClipboardManager.current
     val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
     ) {
+        ColorMateAtmosphericBackdrop()
+
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             ScreenTopBar(
@@ -260,8 +267,12 @@ fun ColorResultScreen(
                                 onClick = {
                                     if (isSpeaking) onStopSpeaking() else onSpeakResult()
                                 },
-                                shape = MaterialTheme.shapes.medium,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                shape = MaterialTheme.shapes.large,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = midnight.ctaGradientEnd,
+                                    contentColor = midnight.ctaContentColor
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
@@ -280,6 +291,7 @@ fun ColorResultScreen(
                                         appLanguage.pickPrimary("ฟังเสียงผลลัพธ์ (${appLanguage.shortBadge})", "Speak (${appLanguage.shortBadge})")
                                     },
                                     style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
                                     minFontSize = 10.sp,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
@@ -287,7 +299,15 @@ fun ColorResultScreen(
 
                             OutlinedButton(
                                 onClick = onToggleVoiceEnabled,
-                                shape = MaterialTheme.shapes.medium,
+                                shape = MaterialTheme.shapes.large,
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (voiceEnabled) midnight.voiceOnBg else MaterialTheme.colorScheme.surface,
+                                    contentColor = Color.White
+                                ),
+                                border = BorderStroke(
+                                    1.2.dp,
+                                    if (voiceEnabled) midnight.voiceOnBorder else MaterialTheme.colorScheme.outline
+                                ),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -358,9 +378,9 @@ fun ColorResultScreen(
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                                        selectedContainerColor = midnight.navActivePill,
+                                        selectedLabelColor = Color.White,
+                                        selectedLeadingIconColor = Color.White
                                     ),
                                     modifier = Modifier.heightIn(min = 36.dp)
                                 )
@@ -386,14 +406,16 @@ fun ColorResultScreen(
 
                         // Secondary details follow below
 
-                        // Fruit Ripeness Card (header-first, shows summary when detected or tap to choose fruit)
-                        FruitRipenessCard(
-                            assessment = result.fruitRipeness,
-                            selectedFruit = selectedFruit,
-                            appLanguage = appLanguage,
-                            onSelectFruit = onSelectFruit,
-                            onSpeakRipeness = onSpeakRipeness
-                        )
+                        // Show fruit ripeness card only after the user explicitly selects a fruit
+                        if (selectedFruit != null && result.fruitRipeness != null) {
+                            FruitRipenessCard(
+                                assessment = result.fruitRipeness,
+                                selectedFruit = selectedFruit,
+                                appLanguage = appLanguage,
+                                onSelectFruit = onSelectFruit,
+                                onSpeakRipeness = onSpeakRipeness
+                            )
+                        }
 
                         // Low-Confidence or Lighting Warning (only if needed)
                         if (result.isLowConfidence || result.lightingWarningTh != null) {
@@ -714,6 +736,11 @@ fun ColorResultScreen(
                             OutlinedButton(
                                 onClick = onBackHome,
                                 shape = MaterialTheme.shapes.large,
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    contentColor = Color.White
+                                ),
+                                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
@@ -732,6 +759,10 @@ fun ColorResultScreen(
                             Button(
                                 onClick = onScanAgain,
                                 shape = MaterialTheme.shapes.large,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = midnight.ctaGradientEnd,
+                                    contentColor = midnight.ctaContentColor
+                                ),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
@@ -743,6 +774,7 @@ fun ColorResultScreen(
                                 FitSingleLineText(
                                     text = appLanguage.pickPrimary("ถ่ายภาพใหม่", "Scan Again"),
                                     style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
                                     minFontSize = 11.sp,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )

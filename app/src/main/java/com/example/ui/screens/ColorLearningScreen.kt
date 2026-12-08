@@ -52,6 +52,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -79,8 +81,10 @@ import com.example.ui.components.ColorAddGraphicSymbol
 import com.example.ui.components.ColorAddSymbolSection
 import com.example.ui.components.FitSingleLineText
 import com.example.ui.components.ScreenTopBar
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 
 @Composable
 fun ColorLearningScreen(
@@ -95,6 +99,7 @@ fun ColorLearningScreen(
 ) {
     val lang = preferences.appLanguage
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf(
         lang.pickPrimary("บทเรียน", "Lessons") to Icons.Rounded.MenuBook,
@@ -102,48 +107,65 @@ fun ColorLearningScreen(
         lang.pickPrimary("แบบทดสอบ", "Quiz") to Icons.Rounded.Quiz
     )
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScreenTopBar(
-            titleTh = lang.pickPrimary("เรียนรู้สีและ ColorADD", "Color & ColorADD Learning"),
-            subtitleEn = lang.pickSecondaryOrNull("บทเรียน เกมจับคู่ และแบบทดสอบ", "Step-by-Step Color Learning"),
-            onBack = onBack
-        )
-
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.widthIn(max = adaptiveWindow.contentMaxWidth)
+        ColorMateAtmosphericBackdrop()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            tabs.forEachIndexed { index, (label, icon) ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    text = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                            FitSingleLineText(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                minFontSize = 9.5.sp,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 52.dp)
-                        .testTag("learning_tab_$index")
-                )
+            ScreenTopBar(
+                titleTh = lang.pickPrimary("เรียนรู้สีและ ColorADD", "Color & ColorADD Learning"),
+                subtitleEn = lang.pickSecondaryOrNull("บทเรียน เกมจับคู่ และแบบทดสอบ", "Step-by-Step Color Learning"),
+                onBack = onBack
+            )
+
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = midnight.navDockColor,
+                contentColor = Color.White,
+                indicator = { tabPositions ->
+                    if (selectedTab < tabPositions.size) {
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            height = 3.dp,
+                            color = midnight.ctaGradientEnd
+                        )
+                    }
+                },
+                modifier = Modifier.widthIn(max = adaptiveWindow.contentMaxWidth)
+            ) {
+                tabs.forEachIndexed { index, (label, icon) ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        selectedContentColor = Color.White,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                FitSingleLineText(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    minFontSize = 9.5.sp,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 52.dp)
+                            .testTag("learning_tab_$index")
+                    )
+                }
             }
-        }
 
         Box(
             modifier = Modifier
@@ -178,6 +200,7 @@ fun ColorLearningScreen(
                 )
             }
         }
+        }
     }
 }
 
@@ -196,14 +219,15 @@ private fun LessonsTab(
     var expandedLessonId by remember { mutableStateOf("") }
     val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
     val lang = preferences.appLanguage
 
     val progressCardContent: @Composable () -> Unit = {
         // Progress Card
         Card(
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = midnight.cobaltTileStart),
+            border = BorderStroke(1.dp, midnight.cobaltTileBorder)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -217,7 +241,7 @@ private fun LessonsTab(
                     FitSingleLineText(
                         text = lang.pickPrimary("ความก้าวหน้าการเรียนรู้", "Learning Progress"),
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = Color.White,
                         minFontSize = 11.5.sp,
                         modifier = Modifier.weight(1f)
                     )
@@ -229,12 +253,14 @@ private fun LessonsTab(
                         ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = midnight.ctaGradientEnd,
                         minFontSize = 11.5.sp
                     )
                 }
                 LinearProgressIndicator(
                     progress = { progress },
+                    color = midnight.ctaGradientEnd,
+                    trackColor = midnight.cobaltIconBg,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(10.dp)
@@ -423,8 +449,8 @@ private fun LessonsTab(
                                 Button(
                                     onClick = { onToggleLessonCompleted(lesson.id) },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isDone) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
-                                        contentColor = if (isDone) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary
+                                        containerColor = if (isDone) MaterialTheme.colorScheme.surfaceVariant else midnight.navActivePill,
+                                        contentColor = Color.White
                                     ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                     modifier = Modifier
@@ -521,6 +547,7 @@ private fun MatchingGameTab(
     }
     val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
 
     fun tryMatch(colorId: String?, formulaId: String?) {
         if (colorId == null || formulaId == null) return
@@ -560,9 +587,9 @@ private fun MatchingGameTab(
 
     val statusBannerSection: @Composable () -> Unit = {
         Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.tertiaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(22.dp),
+            color = midnight.slateTileStart,
+            border = BorderStroke(1.dp, midnight.cobaltTileBorder)
         ) {
             Column(
                 modifier = Modifier
@@ -578,7 +605,7 @@ private fun MatchingGameTab(
                     FitSingleLineText(
                         text = "จับคู่แล้ว: ${matchedIds.size}/${allPairs.size}",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = Color.White,
                         fontWeight = FontWeight.Bold,
                         minFontSize = 11.5.sp,
                         modifier = Modifier.weight(1f)
@@ -587,14 +614,14 @@ private fun MatchingGameTab(
                     FitSingleLineText(
                         text = "คะแนนสูงสุด: $bestScore",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = midnight.ctaGradientEnd,
                         minFontSize = 10.5.sp
                     )
                 }
                 Text(
                     text = feedbackTh,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -628,15 +655,15 @@ private fun MatchingGameTab(
                             colors = CardDefaults.cardColors(
                                 containerColor = when {
                                     isMatched -> adaptiveColors.successContainer
-                                    isSelected -> MaterialTheme.colorScheme.primaryContainer
+                                    isSelected -> midnight.cobaltTileStart
                                     else -> MaterialTheme.colorScheme.surface
                                 }
                             ),
                             border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
+                                width = if (isSelected) 1.5.dp else 1.dp,
                                 color = when {
                                     isMatched -> adaptiveColors.success
-                                    isSelected -> MaterialTheme.colorScheme.primary
+                                    isSelected -> midnight.cobaltTileBorder
                                     else -> MaterialTheme.colorScheme.outline
                                 }
                             ),
@@ -699,15 +726,15 @@ private fun MatchingGameTab(
                     colors = CardDefaults.cardColors(
                         containerColor = when {
                             isMatched -> adaptiveColors.successContainer
-                            isSelected -> MaterialTheme.colorScheme.secondaryContainer
+                            isSelected -> midnight.copperTileStart
                             else -> MaterialTheme.colorScheme.surface
                         }
                     ),
                     border = BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
+                        width = if (isSelected) 1.5.dp else 1.dp,
                         color = when {
                             isMatched -> adaptiveColors.success
-                            isSelected -> MaterialTheme.colorScheme.secondary
+                            isSelected -> midnight.copperTileBorder
                             else -> MaterialTheme.colorScheme.outline
                         }
                     ),
@@ -840,6 +867,7 @@ private fun QuizTab(
     var isFinished by remember { mutableStateOf(false) }
     val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
 
     val runningScore = questions.indices.count { i ->
         selectedAnswers[i] != null && selectedAnswers[i] == questions[i].correctIndex
@@ -1272,6 +1300,11 @@ private fun QuizTab(
                         }
                     },
                     enabled = hasAnswered,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = midnight.ctaGradientEnd,
+                        contentColor = midnight.ctaContentColor
+                    ),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -1340,9 +1373,9 @@ private fun QuizTab(
         val score = questions.indices.count { i -> selectedAnswers[i] == questions[i].correctIndex }
         val summaryScoreCard: @Composable () -> Unit = {
             Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = midnight.cobaltTileStart),
+                border = BorderStroke(1.dp, midnight.cobaltTileBorder)
             ) {
                 Column(
                     modifier = Modifier
@@ -1353,18 +1386,18 @@ private fun QuizTab(
                     Text(
                         text = "ผลคะแนนแบบทดสอบ",
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                        color = Color.White
                     )
                     Text(
                         text = "$score / ${questions.size} คะแนน",
                         style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = midnight.ctaGradientEnd,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
                         text = "ทำแบบทดสอบแล้วทั้งหมด ${attempts} ครั้ง • คะแนนสูงสุด: $bestScore/${questions.size}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                        color = Color(0xFFE2E8F0)
                     )
                 }
             }
@@ -1377,6 +1410,11 @@ private fun QuizTab(
                     currentIndex = 0
                     isFinished = false
                 },
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = midnight.ctaGradientEnd,
+                    contentColor = midnight.ctaContentColor
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)

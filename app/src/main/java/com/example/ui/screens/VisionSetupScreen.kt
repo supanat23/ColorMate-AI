@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,9 +59,11 @@ import androidx.compose.ui.unit.sp
 import com.example.model.AppLanguage
 import com.example.model.ColorVisionProfile
 import com.example.ui.components.FitSingleLineText
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.ColorMateTheme
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 import com.example.ui.theme.adaptiveSemanticColorsFor
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -82,7 +84,7 @@ fun VisionSetupScreen(
     } else {
         selectedProfile
     }
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = true
 
     // Apply live preview theme across the entire onboarding screen as the user taps options
     ColorMateTheme(
@@ -92,6 +94,7 @@ fun VisionSetupScreen(
     ) {
         val adaptiveColors = LocalAdaptiveColors.current
         val adaptiveWindow = LocalAdaptiveWindowLayout.current
+        val midnight = LocalMidnightUiPalette.current
 
         val orderedProfiles = listOf(
             ColorVisionProfile.NONE,
@@ -116,14 +119,15 @@ fun VisionSetupScreen(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    color = midnight.cobaltIconBg,
+                    border = BorderStroke(1.dp, midnight.cobaltTileBorder),
                     modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Visibility,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = Color.White
                         )
                     }
                 }
@@ -131,7 +135,7 @@ fun VisionSetupScreen(
                     FitSingleLineText(
                         text = appLanguage.pickPrimary("เลือกการมองเห็นสีของคุณ", "Select Your Color Vision"),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         minFontSize = 15.sp
                     )
@@ -149,9 +153,9 @@ fun VisionSetupScreen(
 
         val activeThemePreviewCard: @Composable () -> Unit = {
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                shape = RoundedCornerShape(18.dp),
+                color = midnight.slateTileStart,
+                border = BorderStroke(1.dp, midnight.slateTileBorder)
             ) {
                 Row(
                     modifier = Modifier
@@ -209,18 +213,18 @@ fun VisionSetupScreen(
 
                     Card(
                         onClick = { selectedProfile = profile },
-                        shape = MaterialTheme.shapes.large,
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer
+                                midnight.cobaltTileStart
                             } else {
                                 MaterialTheme.colorScheme.surface
                             }
                         ),
                         border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
+                            width = if (isSelected) 1.5.dp else 1.dp,
                             color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
+                                midnight.cobaltTileBorder
                             } else {
                                 MaterialTheme.colorScheme.outline
                             }
@@ -247,11 +251,7 @@ fun VisionSetupScreen(
                                     else -> Icons.Rounded.Visibility
                                 },
                                 contentDescription = null,
-                                tint = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -259,18 +259,14 @@ fun VisionSetupScreen(
                                     text = titleText,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    color = Color.White,
                                     minFontSize = 11.sp
                                 )
                                 Text(
                                     text = descText,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                        Color(0xFFE2E8F0)
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     }
@@ -296,11 +292,11 @@ fun VisionSetupScreen(
         val customThemeCard: @Composable () -> Unit = {
             AnimatedVisibility(visible = selectedProfile == ColorVisionProfile.NONE) {
                 Card(
-                    shape = MaterialTheme.shapes.large,
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                        containerColor = midnight.slateTileStart
                     ),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    border = BorderStroke(1.dp, midnight.cobaltTileBorder)
                 ) {
                     Column(
                         modifier = Modifier
@@ -315,19 +311,19 @@ fun VisionSetupScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Palette,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.secondary
                             )
                             Column {
                                 Text(
                                     text = "เลือกธีมสีแอป (สำหรับสายตาปกติ)",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    color = Color.White
                                 )
                                 Text(
                                     text = "เลือกใช้ธีมมาตรฐาน หรือทดลองธีมสีของตาบอดสีชนิดอื่นได้ทันที",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.88f)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -358,8 +354,8 @@ fun VisionSetupScreen(
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                        selectedContainerColor = midnight.navActivePill,
+                                        selectedLabelColor = Color.White
                                     ),
                                     modifier = Modifier
                                         .heightIn(min = 42.dp)
@@ -382,10 +378,10 @@ fun VisionSetupScreen(
                     }
                     onComplete(selectedProfile, overrideToSave)
                 },
-                shape = MaterialTheme.shapes.large,
+                shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = midnight.ctaGradientEnd,
+                    contentColor = midnight.ctaContentColor
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 modifier = Modifier
@@ -410,10 +406,16 @@ fun VisionSetupScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .safeDrawingPadding(),
+                .background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.TopCenter
         ) {
+            ColorMateAtmosphericBackdrop()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding(),
+                contentAlignment = Alignment.TopCenter
+            ) {
             if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
                 Row(
                     modifier = Modifier
@@ -468,6 +470,7 @@ fun VisionSetupScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     confirmButton()
                 }
+            }
             }
         }
     }

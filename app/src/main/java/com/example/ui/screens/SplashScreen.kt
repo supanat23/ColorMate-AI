@@ -68,8 +68,10 @@ import com.example.model.AppLanguage
 import com.example.ui.components.ColorAddGraphicSymbol
 import com.example.ui.components.FitSingleLineText
 import com.example.ui.components.LanguageSegmentedRow
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 import com.example.ui.theme.PureWhiteSurface
 
 @Composable
@@ -80,8 +82,8 @@ fun SplashScreen(
 ) {
     val scaleAnim = remember { Animatable(0.9f) }
     val alphaAnim = remember { Animatable(0f) }
-    val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
 
     // Smooth entrance only — stays on this welcome screen until the user explicitly taps the CTA button.
     LaunchedEffect(Unit) {
@@ -96,10 +98,6 @@ fun SplashScreen(
     }
 
     val backgroundColor = MaterialTheme.colorScheme.background
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val primaryContainer = adaptiveColors.primaryContainer
-    val secondaryContainer = adaptiveColors.secondaryContainer
-    val tertiaryContainer = adaptiveColors.tertiaryContainer
 
     val brandHeroContent: @Composable () -> Unit = {
         Column(
@@ -111,7 +109,7 @@ fun SplashScreen(
             Surface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -121,7 +119,7 @@ fun SplashScreen(
                     Icon(
                         imageVector = Icons.Rounded.Visibility,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(16.dp)
                     )
                     FitSingleLineText(
@@ -130,7 +128,7 @@ fun SplashScreen(
                             "Accessible Color Vision & Ripeness Aid"
                         ),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         minFontSize = 10.sp
                     )
@@ -152,18 +150,18 @@ fun SplashScreen(
                 modifier = Modifier
                     .size(if (adaptiveWindow.isTwoColumnLandscapeOrTablet) 168.dp else 148.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f))
+                    .background(midnight.cobaltIconBg.copy(alpha = 0.55f))
                     .border(
                         width = 1.5.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                        color = midnight.cobaltTileBorder,
                         shape = CircleShape
                     )
             ) {
                 Surface(
                     shape = CircleShape,
                     color = PureWhiteSurface,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    shadowElevation = 10.dp,
+                    border = BorderStroke(2.dp, midnight.cobaltTileBorder),
                     modifier = Modifier.size(if (adaptiveWindow.isTwoColumnLandscapeOrTablet) 144.dp else 128.dp)
                 ) {
                     Image(
@@ -186,7 +184,7 @@ fun SplashScreen(
                 FitSingleLineText(
                     text = "ColorMate AI",
                     style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = Color.White,
                     fontWeight = FontWeight.ExtraBold,
                     minFontSize = 22.sp,
                     modifier = Modifier.weight(1f, fill = false)
@@ -194,7 +192,7 @@ fun SplashScreen(
                 Icon(
                     imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = midnight.ctaSparkColor,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -203,13 +201,13 @@ fun SplashScreen(
 
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                color = midnight.cobaltTileStart,
+                border = BorderStroke(1.dp, midnight.cobaltTileBorder)
             ) {
                 FitSingleLineText(
                     text = "Every Color Has a Meaning",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = Color.White,
                     fontWeight = FontWeight.Bold,
                     minFontSize = 10.sp,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -233,19 +231,19 @@ fun SplashScreen(
 
     val highlightsCard: @Composable () -> Unit = {
         Card(
-            shape = MaterialTheme.shapes.large,
+            shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
             ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 WelcomeFeatureRow(
                     icon = Icons.Rounded.CameraAlt,
@@ -260,7 +258,7 @@ fun SplashScreen(
                 )
 
                 HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
                 )
 
                 Row(
@@ -270,7 +268,8 @@ fun SplashScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        color = midnight.ctaGradientStart,
+                        border = BorderStroke(1.dp, midnight.cobaltTileBorder),
                         modifier = Modifier.padding(vertical = 2.dp)
                     ) {
                         Row(
@@ -332,16 +331,16 @@ fun SplashScreen(
         ) {
             Button(
                 onClick = onNavigateToHome,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = midnight.ctaGradientEnd,
+                    contentColor = midnight.ctaContentColor
                 ),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 58.dp)
                     .testTag("splash_continue_button")
             ) {
                 FitSingleLineText(
@@ -378,46 +377,23 @@ fun SplashScreen(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // Adaptive luminance-stepped atmospheric backdrop (crisp in Light, Dark, and Achromatopsia themes)
+        ColorMateAtmosphericBackdrop()
+
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        primaryContainer.copy(alpha = 0.55f),
-                        secondaryContainer.copy(alpha = 0.22f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.5f, h * 0.24f),
-                    radius = w * 0.95f
-                )
-            )
-
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        tertiaryContainer.copy(alpha = 0.35f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.85f, h * 0.85f),
-                    radius = w * 0.75f
-                )
-            )
-
-            val orbitCenter = Offset(w * 0.5f, h * 0.25f)
+            val orbitCenter = Offset(w * 0.5f, h * 0.24f)
             drawCircle(
-                color = primaryColor.copy(alpha = 0.08f),
+                color = midnight.cobaltTileBorder.copy(alpha = 0.28f),
                 radius = w * 0.34f,
                 center = orbitCenter,
-                style = Stroke(width = 2.dp.toPx())
+                style = Stroke(width = 1.8.dp.toPx())
             )
             drawCircle(
-                color = primaryColor.copy(alpha = 0.05f),
+                color = midnight.cobaltTileBorder.copy(alpha = 0.14f),
                 radius = w * 0.48f,
                 center = orbitCenter,
-                style = Stroke(width = 1.5.dp.toPx())
+                style = Stroke(width = 1.2.dp.toPx())
             )
         }
 
@@ -494,21 +470,23 @@ private fun WelcomeFeatureRow(
     title: String,
     subtitle: String
 ) {
+    val midnight = LocalMidnightUiPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = CircleShape,
+            color = midnight.cobaltIconBg,
+            border = BorderStroke(1.dp, midnight.cobaltTileBorder),
             modifier = Modifier.size(40.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
             }

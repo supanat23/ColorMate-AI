@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,8 +66,10 @@ import com.example.ui.components.ColorSwatchBadge
 import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.FitSingleLineText
 import com.example.ui.components.ScreenTopBar
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -82,15 +87,21 @@ fun ColorAlertScreen(
     val activePairs = ColorConfusionDetector.getReferencePairsForProfile(preferences.visionProfile)
     val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
     val lang = preferences.appLanguage
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        ColorMateAtmosphericBackdrop()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         ScreenTopBar(
             titleTh = lang.pickPrimary("แจ้งเตือนสีเสี่ยงสับสน", "Confusion Alert Profile"),
             subtitleEn = lang.pickSecondaryOrNull("โปรไฟล์ตาบอดสีและคู่สีเสี่ยงสับสน", "Color Confusion Alert Profile"),
@@ -107,9 +118,9 @@ fun ColorAlertScreen(
         ) {
             // Enable/Disable Master Switch Card
             Card(
-                shape = MaterialTheme.shapes.large,
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Row(
                     modifier = Modifier
@@ -123,11 +134,21 @@ fun ColorAlertScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = midnight.cobaltIconBg,
+                            border = BorderStroke(1.dp, midnight.cobaltTileBorder),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                         Column {
                             Text(
                                 text = lang.pickPrimary(
@@ -181,17 +202,17 @@ fun ColorAlertScreen(
                     val isSelected = preferences.visionProfile == profile
                     Card(
                         onClick = { onSetVisionProfile(profile) },
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer
+                                midnight.cobaltTileStart
                             } else {
                                 MaterialTheme.colorScheme.surface
                             }
                         ),
                         border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) midnight.cobaltTileBorder else MaterialTheme.colorScheme.outline
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -226,9 +247,9 @@ fun ColorAlertScreen(
 
                 if (preferences.visionProfile == ColorVisionProfile.NONE) {
                     Card(
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = midnight.slateTileStart),
+                        border = BorderStroke(1.dp, midnight.cobaltTileBorder)
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
@@ -238,7 +259,7 @@ fun ColorAlertScreen(
                                 text = lang.pickPrimary("เลือกธีมสีแอป (สำหรับสายตาปกติ)", "App Theme (Normal Vision)"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                                color = Color.White
                             )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -275,9 +296,9 @@ fun ColorAlertScreen(
                                             )
                                         },
                                         colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                                            selectedContainerColor = midnight.navActivePill,
+                                            selectedLabelColor = Color.White,
+                                            selectedLeadingIconColor = Color.White
                                         )
                                     )
                                 }
@@ -507,6 +528,7 @@ fun ColorAlertScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+        }
         }
     }
 }

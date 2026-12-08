@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.ui.theme.LocalAdaptiveColors
+import com.example.ui.theme.LocalMidnightUiPalette
 import com.example.ui.theme.MonoFontFamily
 import com.example.viewmodel.UpdateCheckUiState
 
@@ -61,6 +63,7 @@ fun AppUpdateSection(
 ) {
     val context = LocalContext.current
     val adaptiveColors = LocalAdaptiveColors.current
+    val midnight = LocalMidnightUiPalette.current
     var repoText by remember(savedGithubRepo) { mutableStateOf(savedGithubRepo) }
 
     LaunchedEffect(savedGithubRepo) {
@@ -138,6 +141,11 @@ fun AppUpdateSection(
             Button(
                 onClick = { onCheckLatestUpdate(repoText) },
                 enabled = updateState !is UpdateCheckUiState.Checking,
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = midnight.navActivePill,
+                    contentColor = Color.White
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
@@ -195,12 +203,22 @@ fun AppUpdateSection(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
+                            Text(
+                                text = "หมายเหตุ: หากติดตั้งแล้วขึ้น \"แพ็กเกจขัดแย้งกับแพ็กเกจที่มีอยู่\" ให้ลบแอปเวอร์ชันเดิมออกก่อนแล้วติดตั้งใหม่ 1 ครั้ง",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
                                     onClick = { openDownloadUrl(release.preferredOpenUrl) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = midnight.ctaGradientEnd,
+                                        contentColor = midnight.ctaContentColor
+                                    ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .weight(1f)
@@ -329,6 +347,11 @@ fun AppUpdateSection(
                         text = "ต้องการเปิดลิงก์ดาวน์โหลดไฟล์ APK เพื่ออัปเดตเลยไหม?",
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    Text(
+                        text = "หากระบบแจ้ง \"แพ็กเกจขัดแย้งกับแพ็กเกจที่มีอยู่\" แสดงว่าแอปเดิมในเครื่องคนละลายเซ็นกัน ให้ถอนการติดตั้งแอปเดิมก่อนแล้วติดตั้งไฟล์ใหม่",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {
@@ -337,7 +360,10 @@ fun AppUpdateSection(
                         onDismissUpdateDialog()
                         openDownloadUrl(release.preferredOpenUrl)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = midnight.ctaGradientEnd,
+                        contentColor = midnight.ctaContentColor
+                    ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("update_confirm_button")

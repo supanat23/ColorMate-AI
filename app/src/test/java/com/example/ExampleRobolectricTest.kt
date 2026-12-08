@@ -1058,12 +1058,12 @@ class ExampleRobolectricTest {
                 }
             }
 
-            viewModel.selectFruit(FruitType.BANANA)
             viewModel.onBitmapCaptured(splitBmp, 0.25f, 0.5f)
             val deadline = System.currentTimeMillis() + 3_000L
             while (viewModel.scanState.value !is ScanUiState.PreviewCaptured && System.currentTimeMillis() < deadline) {
                 Thread.sleep(15)
             }
+            viewModel.selectFruit(FruitType.BANANA)
 
             var navigated = false
             viewModel.analyzeCurrentSelection { navigated = true }
@@ -1271,12 +1271,12 @@ class ExampleRobolectricTest {
             val greenBmp = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888).apply {
                 eraseColor(Color.rgb(34, 165, 58))
             }
-            viewModel.selectFruit(FruitType.BANANA)
             viewModel.onBitmapCaptured(greenBmp, 0.5f, 0.5f)
             val capDeadline = System.currentTimeMillis() + 3_000L
             while (viewModel.scanState.value !is ScanUiState.PreviewCaptured && System.currentTimeMillis() < capDeadline) {
                 Thread.sleep(15)
             }
+            viewModel.selectFruit(FruitType.BANANA)
 
             var navigated = false
             viewModel.analyzeCurrentSelection { navigated = true }
@@ -1450,14 +1450,17 @@ class ExampleRobolectricTest {
 
     @Test
     @Config(qualifiers = "w360dp-h800dp")
-    fun `compact phone viewport hides navigation rail`() {
+    fun `compact phone viewport hides navigation rail and shows 4-tab bottom bar on top destinations`() {
+        var navigatedRoute: String? = null
+        val activeRoute = androidx.compose.runtime.mutableStateOf(AppRoutes.HOME)
+
         composeTestRule.setContent {
             ColorMateTheme {
                 ColorMateAdaptiveShell(
-                    currentRoute = AppRoutes.HOME,
+                    currentRoute = activeRoute.value,
                     appLanguage = AppLanguage.THAI,
                     historyCount = 1,
-                    onNavigateRail = {}
+                    onNavigateRail = { navigatedRoute = it }
                 ) {
                     HomeScreen(
                         preferences = UserPreferences(hasCompletedOnboarding = true),
@@ -1478,7 +1481,23 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("adaptive_navigation_rail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("adaptive_bottom_navigation_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_bottom_home").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_bottom_history").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_bottom_learning").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_bottom_settings").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_scan_cta").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_bottom_history").performClick()
+        assertEquals(AppRoutes.HISTORY, navigatedRoute)
+
+        composeTestRule.runOnIdle { activeRoute.value = AppRoutes.SCAN }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("adaptive_bottom_navigation_bar").assertDoesNotExist()
+
+        composeTestRule.runOnIdle { activeRoute.value = AppRoutes.SPLASH }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("adaptive_bottom_navigation_bar").assertDoesNotExist()
     }
 
     @Test
@@ -2041,5 +2060,123 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("history_item_header_11").assertIsDisplayed()
         composeTestRule.onNodeWithTag("history_item_header_10").assertDoesNotExist()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `fruit analysis is strictly opt-in, clears on new capture, and hides result card until fruit selected`() {
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+        try {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val viewModel = ColorMateViewModel(
+                appContext = context,
+                colorAnalysisService = object : ColorAnalysisService {
+                    override suspend fun analyzeColor(
+                        bitmap: Bitmap,
+                        normalizedX: Float,
+                        normalizedY: Float,
+                        pixelSample: PixelSampleResult,
+                        visionProfile: ColorVisionProfile,
+                        confusionAlertEnabled: Boolean
+                    ): ColorAnalysisResult = PixelColorAnalyzer.buildLocalColorAnalysisResult(
+                        pixelSample = pixelSample,
+                        visionProfile = visionProfile,
+                        confusionAlertEnabled = confusionAlertEnabled,
+                        selectedFruit = FruitType.BANANA
+                    )
+                },
+                preferencesRepository = UserPreferencesRepository(context),
+                voiceAssistant = ThaiVoiceAssistant(context),
+                assetRepository = ColorAddAssetRepository(context)
+            )
+
+            val greenBmp = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.rgb(34, 165, 58))
+            }
+            viewModel.selectFruit(FruitType.MANGO)
+            viewModel.onBitmapCaptured(greenBmp, 0.5f, 0.5f)
+            val capDeadline = System.currentTimeMillis() + 3_000L
+            while (viewModel.scanState.value !is ScanUiState.PreviewCaptured && System.currentTimeMillis() < capDeadline) {
+                Thread.sleep(15)
+            }
+            assertEquals(null, viewModel.selectedFruit.value)
+
+            var navigated = false
+            viewModel.analyzeCurrentSelection { navigated = true }
+            val navDeadline = System.currentTimeMillis() + 3_000L
+            while (!navigated && System.currentTimeMillis() < navDeadline) {
+                Thread.sleep(15)
+            }
+            assertTrue(navigated)
+
+            val readyWithoutFruit = viewModel.resultState.value as ResultUiState.Ready
+            assertEquals(null, readyWithoutFruit.result.fruitRipeness)
+            val initialObjectNameTh = readyWithoutFruit.result.objectNameTh
+
+            // Manually selecting fruit computes ripeness without overwriting objectNameTh
+            viewModel.selectFruit(FruitType.BANANA)
+            val readyWithFruit = viewModel.resultState.value as ResultUiState.Ready
+            assertEquals(RipenessStage.UNRIPE, readyWithFruit.result.fruitRipeness?.stage)
+            assertEquals(initialObjectNameTh, readyWithFruit.result.objectNameTh)
+
+            // Clearing fruit selection removes ripeness card data cleanly
+            viewModel.selectFruit(null)
+            val readyCleared = viewModel.resultState.value as ResultUiState.Ready
+            assertEquals(null, readyCleared.result.fruitRipeness)
+        } finally {
+            Dispatchers.resetMain()
+        }
+
+        // UI check: ColorResultScreen omits FruitRipenessCard when selectedFruit == null
+        val bmp = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(34, 165, 58))
+        }
+        val sample = PixelColorAnalyzer.analyzeBitmapRegion(bmp, 0.5f, 0.5f)
+        val resultWithRipeness = PixelColorAnalyzer.buildLocalColorAnalysisResult(
+            pixelSample = sample,
+            visionProfile = ColorVisionProfile.NONE,
+            confusionAlertEnabled = true,
+            selectedFruit = FruitType.BANANA
+        )
+        composeTestRule.setContent {
+            ColorMateTheme {
+                ColorResultScreen(
+                    resultState = ResultUiState.Ready(
+                        bitmap = bmp,
+                        normX = 0.5f,
+                        normY = 0.5f,
+                        result = resultWithRipeness
+                    ),
+                    visionProfile = ColorVisionProfile.NONE,
+                    cameraVisionMode = CameraVisionMode.ORIGINAL,
+                    severityLevel = 0.8f,
+                    appLanguage = AppLanguage.THAI,
+                    selectedFruit = null,
+                    onSelectFruit = {},
+                    onSetCameraVisionMode = {},
+                    onSetSeverityLevel = {},
+                    voiceEnabled = false,
+                    speechRate = 1.0f,
+                    isSpeaking = false,
+                    ttsStatusNote = null,
+                    resolveAssetStatus = {
+                        OfficialSymbolAssetStatus.MissingOfficialPack(
+                            expectedFileName = "${it.colorKey}.png",
+                            componentFileNames = emptyList(),
+                            assetFolderPath = "coloradd_official"
+                        )
+                    },
+                    onSpeakResult = {},
+                    onStopSpeaking = {},
+                    onToggleVoiceEnabled = {},
+                    onSpeakConfusionWarning = {},
+                    onScanAgain = {},
+                    onBackHome = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("fruit_ripeness_card").assertDoesNotExist()
     }
 }

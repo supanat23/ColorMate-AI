@@ -162,8 +162,10 @@ import com.example.ui.components.FruitSelectorStrip
 import com.example.ui.components.InteractivePhotoCrosshairBox
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.drawAdaptiveContrastCrosshair
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 import com.example.ui.theme.MonoFontFamily
 import com.example.viewmodel.DualCompareState
 import com.example.viewmodel.ScanUiState
@@ -273,25 +275,31 @@ fun ScanColorScreen(
 
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScreenTopBar(
-            titleTh = appLanguage.pickPrimary("ตรวจจับสี", "Scan Color"),
-            subtitleEn = appLanguage.pickSecondaryOrNull("ตรวจจับสีและช่วยแยกสี", "Scan Color & Normal-Vision Aid"),
-            onBack = onBack
-        )
+        ColorMateAtmosphericBackdrop()
 
-        Box(
+        Column(
             modifier = Modifier
-                .widthIn(max = adaptiveWindow.contentMaxWidth)
                 .fillMaxSize()
-                .padding(horizontal = if (adaptiveWindow.isMediumOrExpanded) 24.dp else 16.dp)
+                .safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            ScreenTopBar(
+                titleTh = appLanguage.pickPrimary("ตรวจจับสี", "Scan Color"),
+                subtitleEn = appLanguage.pickSecondaryOrNull("ตรวจจับสีและช่วยแยกสี", "Scan Color & Normal-Vision Aid"),
+                onBack = onBack
+            )
+
+            Box(
+                modifier = Modifier
+                    .widthIn(max = adaptiveWindow.contentMaxWidth)
+                    .fillMaxSize()
+                    .padding(horizontal = if (adaptiveWindow.isMediumOrExpanded) 24.dp else 16.dp)
+            ) {
             when (scanState) {
                 is ScanUiState.LiveCamera -> {
                     LiveCameraSection(
@@ -421,6 +429,7 @@ fun ScanColorScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -1350,6 +1359,7 @@ private fun LiveCameraSection(
         }
     }
 
+    val midnight = LocalMidnightUiPalette.current
     val galleryCaptureRow: @Composable () -> Unit = {
         // Bottom Controls
         Row(
@@ -1362,7 +1372,11 @@ private fun LiveCameraSection(
                     onOpenGallery()
                 },
                 shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = Color.White
+                ),
+                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
@@ -1390,6 +1404,12 @@ private fun LiveCameraSection(
                 enabled = (isFrozen && frozenRawBitmap != null) ||
                     (hasCameraPermission && cameraErrorMessage == null && (imageCapture != null || latestRawFrame != null) && !isTakingPhoto),
                 shape = MaterialTheme.shapes.large,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = midnight.ctaGradientEnd,
+                    contentColor = midnight.ctaContentColor,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
@@ -1398,7 +1418,7 @@ private fun LiveCameraSection(
             ) {
                 if (isTakingPhoto) {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = midnight.ctaContentColor,
                         modifier = Modifier.size(22.dp),
                         strokeWidth = 2.5.dp
                     )
@@ -1415,6 +1435,7 @@ private fun LiveCameraSection(
                             appLanguage.pickPrimary("ถ่ายภาพ", "Capture")
                         },
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         minFontSize = 11.sp,
                         modifier = Modifier.weight(1f, fill = false)
                     )
@@ -1845,28 +1866,34 @@ private fun PreviewTargetSection(
             )
         }
 
-        // Collapsible Topic Header: Fruit Ripeness Check by Color (Clean & Uncluttered)
+        // Optional Fruit Ripeness Analysis
         ExpandableSectionCard(
-            title = appLanguage.pickPrimary("ตรวจความสุกผลไม้ตามสี", "Fruit Ripeness by Color"),
+            title = appLanguage.pickPrimary(
+                "วิเคราะห์ความสุกผลไม้ (ไม่บังคับ)",
+                "Optional Fruit Ripeness Check"
+            ),
             subtitle = previewFruitAssessment?.let {
                 appLanguage.pick(it.statusSummaryTh, it.statusSummaryEn)
             } ?: appLanguage.pick(
-                "อัตโนมัติ (AI) หรือกดเลือกผลไม้",
-                "Auto (AI) or tap to pick fruit"
+                "ข้ามได้ • วิเคราะห์สีตามปกติ",
+                "Optional • Normal color analysis"
             ),
-            summaryBadge = selectedFruit?.let { appLanguage.pickPrimary(it.nameTh, it.nameEn) },
+            summaryBadge = selectedFruit?.let {
+                appLanguage.pickPrimary(it.nameTh, it.nameEn)
+            } ?: appLanguage.pickPrimary("ไม่บังคับ", "Optional"),
             icon = Icons.Rounded.Eco,
             initiallyExpanded = false,
             headerTestTag = "scan_fruit_ripeness_header"
         ) {
             Text(
                 text = appLanguage.pick(
-                    "เลือกผลไม้เพื่อบอกความสุกทันทีจากสีที่เป้าชี้ (เช่น กล้วยสีเขียว = ยังไม่สุก):",
-                    "Select a fruit to check ripeness from the sampled color:"
+                    "ฟีเจอร์เสริม: เลือกชนิดผลไม้ด้วยตนเองเพื่อประเมินความสุกจากสีบริเวณจุดที่เลือก หากไม่เลือก ระบบจะวิเคราะห์สีตามปกติและไม่แสดงผลความสุกของผลไม้",
+                    "Optional feature: Choose a fruit manually to estimate ripeness from the sampled color. If skipped, normal color analysis continues without fruit-ripeness results."
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
             FruitSelectorStrip(
                 selectedFruit = selectedFruit,
                 appLanguage = appLanguage,
@@ -1875,6 +1902,7 @@ private fun PreviewTargetSection(
                     onSelectFruit(fruit)
                 }
             )
+
             previewFruitAssessment?.let { ripeness ->
                 Text(
                     text = appLanguage.pick(ripeness.adviceTh, ripeness.adviceEn),
@@ -1883,6 +1911,15 @@ private fun PreviewTargetSection(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+
+            Text(
+                text = appLanguage.pick(
+                    "หมายเหตุ: ผลการประเมินเป็นเพียงการคาดคะเนจากสี ไม่ใช่การยืนยันความสุกของผลไม้จริง",
+                    "Note: This is only an estimate based on color, not a definitive ripeness test."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (pixelSample.lightingCondition != LightingCondition.NORMAL) {
@@ -1941,6 +1978,7 @@ private fun PreviewTargetSection(
             }
         }
 
+        val midnightPreview = LocalMidnightUiPalette.current
         Button(
             onClick = {
                 onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
@@ -1948,7 +1986,10 @@ private fun PreviewTargetSection(
             },
             enabled = !isAnalyzing,
             shape = MaterialTheme.shapes.large,
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = midnightPreview.ctaGradientEnd,
+                contentColor = midnightPreview.ctaContentColor
+            ),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1967,6 +2008,7 @@ private fun PreviewTargetSection(
                     appLanguage.pickPrimary("วิเคราะห์สีและแสดง ColorADD", "Analyze Color & ColorADD")
                 },
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 minFontSize = 11.5.sp,
                 modifier = Modifier.weight(1f, fill = false)
             )
@@ -2342,6 +2384,7 @@ fun VisionFilterControlCard(
     val pct = (severityLevel * 100f).roundToInt()
     val isFilterActive = cameraVisionMode != CameraVisionMode.ORIGINAL
     val isHighlightMode = cameraVisionMode == CameraVisionMode.HIGHLIGHT
+    val midnight = LocalMidnightUiPalette.current
     var showProfilePicker by remember { mutableStateOf(false) }
 
     val effectiveExpanded = isFilterActive && !isHighlightMode &&
@@ -2351,21 +2394,21 @@ fun VisionFilterControlCard(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = if (isFilterActive) {
-                MaterialTheme.colorScheme.tertiaryContainer
+                midnight.cobaltTileStart
             } else {
                 MaterialTheme.colorScheme.surface
             }
         ),
         border = BorderStroke(
-            width = 1.2.dp,
-            color = if (isFilterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            width = 1.dp,
+            color = if (isFilterActive) midnight.cobaltTileBorder else MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
         )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             // Balanced 2x2 responsive mode selector grid so every label stays single-line even at 320dp
             val modeRows = remember { CameraVisionMode.entries.chunked(2) }
@@ -2392,23 +2435,23 @@ fun VisionFilterControlCard(
                         Surface(
                             selected = isSelected,
                             onClick = { onSelectMode(mode) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(50),
                             color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
+                                midnight.navActivePill
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                Color(0xFF0A1324)
                             },
                             contentColor = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary
+                                Color.White
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             border = BorderStroke(
                                 width = 1.dp,
                                 color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
+                                    Color.White.copy(alpha = 0.35f)
                                 } else {
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
                                 }
                             ),
                             modifier = Modifier
@@ -2423,7 +2466,7 @@ fun VisionFilterControlCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -2463,8 +2506,9 @@ fun VisionFilterControlCard(
                         Surface(
                             onClick = { showProfilePicker = !showProfilePicker },
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                            color = midnight.cobaltIconBg,
+                            contentColor = Color.White,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 42.dp)
@@ -2509,9 +2553,9 @@ fun VisionFilterControlCard(
 
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                            color = midnight.navActivePill,
+                            contentColor = Color.White,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
                             modifier = Modifier
                                 .width(56.dp)
                                 .heightIn(min = 42.dp)

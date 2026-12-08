@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -44,8 +43,6 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -60,15 +57,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.LearningContentCatalog
@@ -78,8 +79,10 @@ import com.example.model.ColorVisionProfile
 import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.FitSingleLineText
 import com.example.ui.components.LanguageSegmentedRow
+import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
+import com.example.ui.theme.LocalMidnightUiPalette
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,67 +103,144 @@ fun HomeScreen(
     val completedCount = preferences.completedLessons.size
     val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
+    val midnight = LocalMidnightUiPalette.current
     val lang = preferences.appLanguage
 
     val heroScanCard: @Composable () -> Unit = {
-        Card(
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 AdaptiveProfileHeroBanner(
                     visionProfile = preferences.visionProfile,
                     effectiveThemeProfile = preferences.effectiveThemeProfile,
                     appLanguage = lang,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (adaptiveWindow.isTwoColumnLandscapeOrTablet) 128.dp else 102.dp)
+                        .height(if (adaptiveWindow.isTwoColumnLandscapeOrTablet) 114.dp else 88.dp)
                 )
-                Column(
+            }
+
+            // Luminous Light Ice-Blue Scan CTA Card matching reference UI
+            Surface(
+                onClick = onOpenScan,
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                border = BorderStroke(
+                    width = 1.5.dp,
+                    color = midnight.cobaltTileBorder.copy(alpha = 0.85f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = RoundedCornerShape(24.dp),
+                        ambientColor = midnight.navActivePill.copy(alpha = 0.55f),
+                        spotColor = midnight.navActivePill.copy(alpha = 0.55f)
+                    )
+                    .heightIn(min = 78.dp)
+                    .semantics { role = Role.Button }
+                    .testTag("home_scan_cta")
+            ) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                ) {
-                    Button(
-                        onClick = onOpenScan,
-                        shape = MaterialTheme.shapes.large,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 58.dp)
-                            .testTag("home_scan_cta")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CameraAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(26.dp)
+                        .background(
+                            brush = Brush.linearGradient(
+                                colors = listOf(midnight.ctaGradientStart, midnight.ctaGradientEnd)
+                            )
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(58.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // 3 golden spark rays at top-left edge of camera circle
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val spark = midnight.ctaSparkColor
+                                val strokePx = 2.4.dp.toPx()
+                                drawLine(
+                                    color = spark,
+                                    start = Offset(size.width * 0.14f, size.height * 0.04f),
+                                    end = Offset(size.width * 0.19f, size.height * 0.17f),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = spark,
+                                    start = Offset(size.width * 0.02f, size.height * 0.22f),
+                                    end = Offset(size.width * 0.14f, size.height * 0.27f),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = spark,
+                                    start = Offset(size.width * 0.03f, size.height * 0.44f),
+                                    end = Offset(size.width * 0.13f, size.height * 0.42f),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = midnight.ctaCircleColor,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(50.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CameraAlt,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                }
+                            }
+                        }
+
                         Column(
                             modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.Start
+                            horizontalAlignment = Alignment.Start,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             FitSingleLineText(
                                 text = lang.pickPrimary("ถ่ายภาพ / ตรวจจับสี", "Scan Color & Ripeness"),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                minFontSize = 12.sp
+                                color = midnight.ctaContentColor,
+                                fontWeight = FontWeight.ExtraBold,
+                                minFontSize = 11.5.sp
                             )
                             FitSingleLineText(
                                 text = lang.pick(
-                                    "กล้อง • ColorADD • ความสุกผลไม้",
-                                    "Camera • ColorADD • Fruit Ripeness"
+                                    "สแกนสี • ประเมินความสุกผลไม้",
+                                    "Scan Color • Fruit Ripeness Check"
                                 ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
-                                minFontSize = 9.5.sp
+                                style = MaterialTheme.typography.bodySmall,
+                                color = midnight.ctaSubtextColor,
+                                fontWeight = FontWeight.Medium,
+                                minFontSize = 9.sp
                             )
                         }
+
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = midnight.ctaContentColor.copy(alpha = 0.85f),
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                 }
             }
@@ -177,14 +257,12 @@ fun HomeScreen(
             ) {
                 HomeMenuTile(
                     titleMain = lang.pickPrimary("ตรวจจับสี", "Scan Color"),
-                    subtitleSub = lang.pickSecondaryOrNull("ตรวจจับสี", "Scan Color") ?: "Color & Fruit",
-                    descriptionText = lang.pickPrimary(
-                        "กล้อง & วัดความสุกผลไม้",
-                        "Camera, filter & fruit check"
-                    ),
+                    subtitleSub = "Color & Fruit",
                     icon = Icons.Rounded.Palette,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    gradientStart = midnight.cobaltTileStart,
+                    gradientEnd = midnight.cobaltTileEnd,
+                    borderColor = midnight.cobaltTileBorder,
+                    iconBadgeColor = midnight.cobaltIconBg,
                     onClick = onOpenScan,
                     modifier = Modifier
                         .weight(1f)
@@ -193,14 +271,12 @@ fun HomeScreen(
                 )
                 HomeMenuTile(
                     titleMain = lang.pickPrimary("เรียนรู้สี", "Color Learning"),
-                    subtitleSub = lang.pickSecondaryOrNull("เรียนรู้สี", "Color Learning") ?: "ColorADD Guide",
-                    descriptionText = lang.pickPrimary(
-                        "เรียนแล้ว $completedCount/$totalLessons บท",
-                        "$completedCount/$totalLessons lessons done"
-                    ),
+                    subtitleSub = "ColorADD® Guide ($completedCount/$totalLessons)",
                     icon = Icons.Rounded.School,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    gradientStart = midnight.copperTileStart,
+                    gradientEnd = midnight.copperTileEnd,
+                    borderColor = midnight.copperTileBorder,
+                    iconBadgeColor = midnight.copperIconBg,
                     onClick = onOpenLearning,
                     modifier = Modifier
                         .weight(1f)
@@ -217,14 +293,16 @@ fun HomeScreen(
             ) {
                 HomeMenuTile(
                     titleMain = lang.pickPrimary("แจ้งเตือนสีสับสน", "Color Alert"),
-                    subtitleSub = lang.pickSecondaryOrNull("แจ้งเตือนสีสับสน", "Color Alert") ?: "Confusion Pairs",
-                    descriptionText = lang.pickPrimary(
-                        if (preferences.confusionAlertEnabled) "เปิดแจ้งเตือนสีเสี่ยงสับสน" else "ปิดแจ้งเตือนชั่วคราว",
-                        if (preferences.confusionAlertEnabled) "Confusion alert active" else "Alerts paused"
-                    ),
+                    subtitleSub = if (preferences.confusionAlertEnabled) {
+                        "Confusion Pairs"
+                    } else {
+                        lang.pick("ปิดแจ้งเตือนชั่วคราว", "Alerts Paused")
+                    },
                     icon = Icons.Rounded.NotificationsActive,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    gradientStart = midnight.cobaltTileStart,
+                    gradientEnd = midnight.cobaltTileEnd,
+                    borderColor = midnight.cobaltTileBorder,
+                    iconBadgeColor = midnight.cobaltIconBg,
                     onClick = onOpenColorAlert,
                     modifier = Modifier
                         .weight(1f)
@@ -233,14 +311,12 @@ fun HomeScreen(
                 )
                 HomeMenuTile(
                     titleMain = lang.pickPrimary("ตั้งค่าแอป", "Settings"),
-                    subtitleSub = lang.pickSecondaryOrNull("ตั้งค่าแอป", "Settings") ?: "Voice & Display",
-                    descriptionText = lang.pickPrimary(
-                        "ภาษา เสียง ขนาดตัวอักษร",
-                        "Language, voice & display"
-                    ),
+                    subtitleSub = "Voice & Display",
                     icon = Icons.Rounded.Settings,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    gradientStart = midnight.slateTileStart,
+                    gradientEnd = midnight.slateTileEnd,
+                    borderColor = midnight.slateTileBorder,
+                    iconBadgeColor = midnight.slateIconBg,
                     onClick = onOpenSettings,
                     modifier = Modifier
                         .weight(1f)
@@ -256,10 +332,10 @@ fun HomeScreen(
             onClick = onOpenHistory,
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 58.dp)
                 .testTag("menu_scan_history")
         ) {
             Row(
@@ -270,16 +346,17 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = CircleShape,
+                    color = midnight.cobaltIconBg.copy(alpha = 0.9f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                     modifier = Modifier.size(38.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.History,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -287,18 +364,19 @@ fun HomeScreen(
                     FitSingleLineText(
                         text = lang.pickPrimary("ประวัติการตรวจจับสี", "Scan History"),
                         style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
                         fontWeight = FontWeight.Bold,
                         minFontSize = 11.5.sp
                     )
                     FitSingleLineText(
                         text = if (historyCount > 0) {
                             lang.pick(
-                                "ดูผลตรวจสีที่บันทึกไว้ ($historyCount รายการ)",
+                                "ดูประวัติการสแกนที่ผ่านมา ($historyCount รายการ)",
                                 "View $historyCount saved color scans"
                             )
                         } else {
                             lang.pick(
-                                "บันทึกผลการสแกนสีไว้ดูย้อนหลัง",
+                                "ดูประวัติการสแกนที่ผ่านมา",
                                 "Saved color detection results on device"
                             )
                         },
@@ -310,12 +388,13 @@ fun HomeScreen(
                 if (historyCount > 0) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer
+                        color = midnight.navActivePill.copy(alpha = 0.72f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                     ) {
                         FitSingleLineText(
                             text = "$historyCount",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = Color.White,
                             fontWeight = FontWeight.Bold,
                             minFontSize = 10.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -325,7 +404,7 @@ fun HomeScreen(
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -333,8 +412,8 @@ fun HomeScreen(
 
     val visionProfileAccordion: @Composable () -> Unit = {
         ExpandableSectionCard(
-            title = lang.pickPrimary("โปรไฟล์การมองเห็นสีและธีม", "Vision Profile & App Theme"),
-            subtitle = lang.pickPrimary("แตะเพื่อเลือกชนิดตาบอดสีและธีมสี", "Tap to choose CVD profile & theme"),
+            title = lang.pickPrimary("โปรไฟล์การมองเห็น", "Vision Profile"),
+            subtitle = lang.pickPrimary("ปรับโปรไฟล์และธีมการแสดงผล", "Tap to choose CVD profile & theme"),
             summaryBadge = preferences.effectiveThemeProfile.titleEn,
             icon = Icons.Rounded.Visibility,
             headerTestTag = "home_vision_profile_header"
@@ -375,9 +454,9 @@ fun HomeScreen(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                            selectedContainerColor = midnight.navActivePill,
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color.White
                         ),
                         modifier = Modifier
                             .heightIn(min = 38.dp)
@@ -447,10 +526,10 @@ fun HomeScreen(
 
     val privacyAccordion: @Composable () -> Unit = {
         ExpandableSectionCard(
-            title = lang.pickPrimary("ความเป็นส่วนตัวและความปลอดภัย", "Privacy & On-Device Safety"),
-            subtitle = lang.pickPrimary("ข้อมูลการทำงานของกล้องและ AI", "How photos and color telemetry work"),
+            title = lang.pickPrimary("ความเป็นส่วนตัวและความปลอดภัย", "Privacy & Safety"),
+            subtitle = lang.pickPrimary("ข้อมูลถูกเก็บในเครื่องของคุณ", "Stored privately on your device"),
             icon = Icons.Rounded.Shield,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surface,
             headerTestTag = "home_privacy_header"
         ) {
             Text(
@@ -467,22 +546,24 @@ fun HomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
+        ColorMateAtmosphericBackdrop()
+
         Column(
             modifier = Modifier
                 .widthIn(max = adaptiveWindow.contentMaxWidth)
                 .fillMaxSize()
+                .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(
                     horizontal = if (adaptiveWindow.isMediumOrExpanded) 24.dp else 16.dp,
-                    vertical = 12.dp
+                    vertical = 10.dp
                 ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top Header + Language Switcher + Voice Toggle
+            // Top Header + Warm Copper Glow Voice Toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -492,13 +573,13 @@ fun HomeScreen(
                     FitSingleLineText(
                         text = "ColorMate AI",
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         minFontSize = 16.sp
                     )
                     FitSingleLineText(
                         text = lang.pickPrimary(
-                            "ผู้ช่วยระบุสี ColorADD & ความสุกผลไม้",
+                            "ผู้ช่วยเรียนรู้สี ColorADD & ความสุกผลไม้",
                             "ColorADD, Fruit Ripeness & Voice Aid"
                         ),
                         style = MaterialTheme.typography.bodySmall,
@@ -506,15 +587,23 @@ fun HomeScreen(
                         minFontSize = 9.5.sp
                     )
                 }
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = CircleShape,
                     color = if (preferences.voiceEnabled) {
-                        MaterialTheme.colorScheme.tertiaryContainer
+                        midnight.voiceOnBg
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant
+                        MaterialTheme.colorScheme.surface
                     },
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = BorderStroke(
+                        width = 1.5.dp,
+                        color = if (preferences.voiceEnabled) {
+                            midnight.voiceOnBorder
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        }
+                    ),
+                    shadowElevation = if (preferences.voiceEnabled) 6.dp else 0.dp
                 ) {
                     IconButton(
                         onClick = onToggleVoice,
@@ -530,7 +619,7 @@ fun HomeScreen(
                             },
                             contentDescription = if (preferences.voiceEnabled) "ปิดเสียงพูดอัตโนมัติ" else "เปิดเสียงพูดอัตโนมัติ",
                             tint = if (preferences.voiceEnabled) {
-                                MaterialTheme.colorScheme.onTertiaryContainer
+                                Color.White
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
@@ -553,7 +642,7 @@ fun HomeScreen(
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         heroScanCard()
                         historyEntryCard()
@@ -561,7 +650,7 @@ fun HomeScreen(
                     }
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         mainMenuGrid()
                         visionProfileAccordion()
@@ -584,67 +673,77 @@ fun HomeScreen(
 private fun HomeMenuTile(
     titleMain: String,
     subtitleSub: String,
-    descriptionText: String,
     icon: ImageVector,
-    containerColor: Color,
-    contentColor: Color,
+    gradientStart: Color,
+    gradientEnd: Color,
+    borderColor: Color,
+    iconBadgeColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = modifier
+        shape = RoundedCornerShape(20.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.heightIn(min = 74.dp)
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxSize()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(gradientStart, gradientEnd)
+                    )
+                )
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                    modifier = Modifier.size(36.dp)
+                    color = iconBadgeColor,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier.size(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = titleMain,
-                            tint = contentColor,
-                            modifier = Modifier.size(20.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
                     FitSingleLineText(
                         text = titleMain,
                         style = MaterialTheme.typography.titleSmall,
-                        color = contentColor,
+                        color = Color.White,
                         fontWeight = FontWeight.Bold,
-                        minFontSize = 10.5.sp
+                        minFontSize = 8.sp
                     )
                     FitSingleLineText(
                         text = subtitleSub,
                         style = MaterialTheme.typography.labelSmall,
-                        color = contentColor.copy(alpha = 0.85f),
-                        minFontSize = 9.sp
+                        color = Color.White.copy(alpha = 0.78f),
+                        minFontSize = 7.5.sp
                     )
                 }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.72f),
+                    modifier = Modifier.size(16.dp)
+                )
             }
-            Text(
-                text = descriptionText,
-                style = MaterialTheme.typography.bodySmall,
-                color = contentColor.copy(alpha = 0.9f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -657,30 +756,36 @@ private fun AdaptiveProfileHeroBanner(
     modifier: Modifier = Modifier
 ) {
     val adaptive = LocalAdaptiveColors.current
+    val midnight = LocalMidnightUiPalette.current
+
     val baseColor by animateColorAsState(
         targetValue = adaptive.primaryContainer,
         animationSpec = tween(350),
         label = "hero_base"
     )
     val deepWaveColor by animateColorAsState(
-        targetValue = adaptive.primary,
+        targetValue = midnight.cobaltTileEnd,
         animationSpec = tween(350),
         label = "hero_deep"
     )
     val midWaveColor by animateColorAsState(
-        targetValue = adaptive.secondary,
+        targetValue = if (effectiveThemeProfile == ColorVisionProfile.ACHROMATOPSIA) {
+            Color(0xFF9CA3AF)
+        } else {
+            Color(0xFFEAF2FF)
+        },
         animationSpec = tween(350),
-        label = "hero_mid"
+        label = "hero_light_wave"
     )
-    val accentWaveColor by animateColorAsState(
+    val blueBandColor by animateColorAsState(
+        targetValue = midnight.ctaCircleColor,
+        animationSpec = tween(350),
+        label = "hero_blue"
+    )
+    val goldBandColor by animateColorAsState(
         targetValue = adaptive.tertiary,
         animationSpec = tween(350),
-        label = "hero_accent"
-    )
-    val softWaveColor by animateColorAsState(
-        targetValue = adaptive.tertiaryContainer,
-        animationSpec = tween(350),
-        label = "hero_soft"
+        label = "hero_gold"
     )
 
     Box(
@@ -694,103 +799,114 @@ private fun AdaptiveProfileHeroBanner(
             val w = size.width
             val h = size.height
 
+            // Layered sweeping waves matching the reference artwork
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(baseColor, softWaveColor)
+                    colors = listOf(baseColor, deepWaveColor)
                 )
             )
 
-            val deepPath = Path().apply {
-                moveTo(0f, h * 0.28f)
-                cubicTo(w * 0.22f, h * 0.05f, w * 0.45f, h * 0.85f, w * 0.72f, h * 0.35f)
-                cubicTo(w * 0.84f, h * 0.14f, w * 0.93f, h * 0.0f, w, h * 0.0f)
+            val crispCreamWave = Path().apply {
+                moveTo(0f, h * 0.24f)
+                cubicTo(w * 0.22f, h * 0.04f, w * 0.45f, h * 0.68f, w * 0.74f, h * 0.26f)
+                cubicTo(w * 0.86f, h * 0.08f, w * 0.94f, 0f, w, 0f)
                 lineTo(w, h)
                 lineTo(0f, h)
                 close()
             }
-            drawPath(path = deepPath, color = deepWaveColor)
+            drawPath(path = crispCreamWave, color = midWaveColor)
 
-            val midShadowPath = Path().apply {
-                moveTo(0f, h * 0.62f)
-                cubicTo(w * 0.18f, h * 0.34f, w * 0.36f, h * 0.92f, w * 0.64f, h * 0.56f)
-                cubicTo(w * 0.82f, h * 0.32f, w * 0.92f, h * 0.14f, w, h * 0.20f)
+            val darkSweepWave = Path().apply {
+                moveTo(0f, h * 0.46f)
+                cubicTo(w * 0.20f, h * 0.26f, w * 0.44f, h * 0.82f, w * 0.72f, h * 0.44f)
+                cubicTo(w * 0.86f, h * 0.26f, w * 0.94f, h * 0.14f, w, h * 0.16f)
                 lineTo(w, h)
                 lineTo(0f, h)
                 close()
             }
-            drawPath(path = midShadowPath, color = Color.Black.copy(alpha = 0.10f))
+            drawPath(path = darkSweepWave, color = Color(0xFF0A1429))
 
-            val midPath = Path().apply {
-                moveTo(0f, h * 0.66f)
-                cubicTo(w * 0.19f, h * 0.38f, w * 0.37f, h * 0.96f, w * 0.65f, h * 0.60f)
-                cubicTo(w * 0.83f, h * 0.36f, w * 0.93f, h * 0.18f, w, h * 0.24f)
+            val cobaltBandWave = Path().apply {
+                moveTo(0f, h * 0.64f)
+                cubicTo(w * 0.24f, h * 0.46f, w * 0.48f, h * 0.92f, w * 0.76f, h * 0.56f)
+                cubicTo(w * 0.88f, h * 0.40f, w * 0.95f, h * 0.30f, w, h * 0.34f)
                 lineTo(w, h)
                 lineTo(0f, h)
                 close()
             }
-            drawPath(path = midPath, color = midWaveColor)
+            drawPath(path = cobaltBandWave, color = blueBandColor)
 
-            val accentPath = Path().apply {
-                moveTo(0f, h * 0.88f)
-                cubicTo(w * 0.28f, h * 0.66f, w * 0.55f, h * 1.05f, w * 0.84f, h * 0.72f)
-                cubicTo(w * 0.92f, h * 0.62f, w * 0.97f, h * 0.56f, w, h * 0.58f)
+            val goldAccentWave = Path().apply {
+                moveTo(0f, h * 0.84f)
+                cubicTo(w * 0.28f, h * 0.66f, w * 0.56f, h * 1.02f, w * 0.84f, h * 0.70f)
+                cubicTo(w * 0.92f, h * 0.60f, w * 0.97f, h * 0.54f, w, h * 0.56f)
                 lineTo(w, h)
                 lineTo(0f, h)
                 close()
             }
-            drawPath(path = accentPath, color = accentWaveColor.copy(alpha = 0.92f))
+            drawPath(path = goldAccentWave, color = goldBandColor)
         }
 
-        // Top-left adaptive mode pill
+        // Left floating dark profile pill
         Surface(
             shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+            color = Color(0xFF091224).copy(alpha = 0.90f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 10.dp, top = 10.dp, end = 88.dp)
-        ) {
-            FitSingleLineText(
-                text = if (visionProfile == ColorVisionProfile.NONE && effectiveThemeProfile != ColorVisionProfile.NONE) {
-                    appLanguage.pickPrimary(
-                        "ธีมทดลอง • ${effectiveThemeProfile.titleEn}",
-                        "Preview Theme • ${effectiveThemeProfile.titleEn}"
-                    )
-                } else {
-                    appLanguage.pickPrimary(
-                        "ชุดสี: ${visionProfile.titleEn}",
-                        "Palette: ${visionProfile.titleEn}"
-                    )
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                minFontSize = 9.5.sp,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            )
-        }
-
-        // Top-right 3-color palette preview dots
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(10.dp)
+                .align(Alignment.CenterStart)
+                .padding(start = 10.dp, end = 92.dp)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Visibility,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp)
+                )
+                FitSingleLineText(
+                    text = if (visionProfile == ColorVisionProfile.NONE && effectiveThemeProfile != ColorVisionProfile.NONE) {
+                        appLanguage.pickPrimary(
+                            "ธีมสายตา: ${effectiveThemeProfile.titleEn}",
+                            "Theme: ${effectiveThemeProfile.titleEn}"
+                        )
+                    } else {
+                        appLanguage.pickPrimary(
+                            "โปรไฟล์สายตา: ${visionProfile.titleEn}",
+                            "Profile: ${visionProfile.titleEn}"
+                        )
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    minFontSize = 8.5.sp
+                )
+            }
+        }
+
+        // Right floating 3-dot palette preview pill
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = Color(0xFF091224).copy(alpha = 0.90f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf(adaptive.primary, adaptive.secondary, adaptive.tertiary).forEach { swatch ->
+                listOf(Color.White, midnight.ctaCircleColor, midnight.ctaSparkColor).forEach { swatch ->
                     Box(
                         modifier = Modifier
-                            .size(14.dp)
+                            .size(12.dp)
                             .clip(CircleShape)
                             .background(swatch)
-                            .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape)
                     )
                 }
             }
