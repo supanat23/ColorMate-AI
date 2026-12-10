@@ -11,6 +11,7 @@ import com.example.model.DetectedColorChip
 import com.example.model.LightingCondition
 import com.example.model.PixelSampleResult
 import com.example.model.ShadeIntensity
+import com.example.model.WhiteBalanceMode
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -126,15 +127,27 @@ class GeminiColorAnalyzer : ColorAnalysisService {
         val xPct = (normalizedX * 100f).roundToInt().coerceIn(0, 100)
         val yPct = (normalizedY * 100f).roundToInt().coerceIn(0, 100)
 
+        val luxLine = pixelSample.ambientLux?.let { "- Hardware ambient light sensor: ${it.roundToInt()} lux" }.orEmpty()
+        val wbLine = when {
+            pixelSample.calibrationMode == WhiteBalanceMode.WHITE_CARD ->
+                "- Optical white-card calibration applied: raw ${pixelSample.rawHexCode} -> calibrated ${pixelSample.hexCode}"
+            pixelSample.whiteBalanceApplied ->
+                "- Auto white-balance color-cast correction applied: raw ${pixelSample.rawHexCode} -> calibrated ${pixelSample.hexCode}"
+            else -> "- White balance mode: ${pixelSample.calibrationMode.labelEn}"
+        }
+
         val promptText = """
-            You are ColorMate AI, an accessibility color recognition assistant for people with color vision deficiency.
+            You are ColorSense AI, an accessibility color recognition assistant for people with color vision deficiency.
             Analyze the attached image carefully.
             The user selected a target point at approximately X=$xPct%, Y=$yPct% from top-left.
             Real pixel telemetry sampled at that exact point:
             - HEX: ${pixelSample.hexCode}
             - RGB: (${pixelSample.r}, ${pixelSample.g}, ${pixelSample.b})
+            - CIE L*a*b* (D65): L*=${pixelSample.labL.roundToInt()}, a*=${pixelSample.labA.roundToInt()}, b*=${pixelSample.labB.roundToInt()}
             - HSV: (${pixelSample.hue.roundToInt()} deg, ${(pixelSample.saturation * 100).roundToInt()}%, ${(pixelSample.value * 100).roundToInt()}%)
-            - Pixel-estimated color: ${pixelSample.estimatedNameEn} (${pixelSample.estimatedNameTh})
+            - Perceptual CIEDE2000 estimated color: ${pixelSample.estimatedNameEn} (${pixelSample.estimatedNameTh})
+            $wbLine
+            $luxLine
 
             Instructions:
             1. Identify the object or surface at X=$xPct%, Y=$yPct% SEPARATELY from its color (objectNameTh, objectNameEn).
@@ -258,6 +271,24 @@ class GeminiColorAnalyzer : ColorAnalysisService {
             else -> "Low ($confidencePct%) — try retaking in clearer lighting"
         }
 
+        val labText = "CIE L*a*b*: L* ${pixelSample.labL.roundToInt()} • a* ${pixelSample.labA.roundToInt()} • b* ${pixelSample.labB.roundToInt()}"
+        val calPartsTh = buildList {
+            if (pixelSample.calibrationMode == WhiteBalanceMode.WHITE_CARD) {
+                add("เทียบสีขาวอ้างอิงแล้ว")
+            } else if (pixelSample.calibrationMode == WhiteBalanceMode.AUTO_GRAY_WORLD) {
+                add(if (pixelSample.whiteBalanceApplied) "ปรับสมดุลแสงขาวอัตโนมัติ (จาก ${pixelSample.rawHexCode})" else "สมดุลแสงอัตโนมัติ (แสงปกติ)")
+            }
+            pixelSample.ambientLux?.let { lux -> add("เซนเซอร์แสง ${lux.roundToInt()} lx") }
+        }
+        val calPartsEn = buildList {
+            if (pixelSample.calibrationMode == WhiteBalanceMode.WHITE_CARD) {
+                add("White card calibrated")
+            } else if (pixelSample.calibrationMode == WhiteBalanceMode.AUTO_GRAY_WORLD) {
+                add(if (pixelSample.whiteBalanceApplied) "Auto white-balance applied (raw ${pixelSample.rawHexCode})" else "Auto WB active")
+            }
+            pixelSample.ambientLux?.let { lux -> add("Ambient ${lux.roundToInt()} lx") }
+        }
+
         return ColorAnalysisResult(
             objectNameTh = objectNameTh,
             objectNameEn = objectNameEn,
@@ -278,13 +309,16 @@ class GeminiColorAnalyzer : ColorAnalysisService {
             confusionWarning = confusionWarning,
             analysisNoteTh = analysisNoteTh,
             analyzedOnline = true,
-            disclaimerTh = "ค่าสีและสัญลักษณ์เป็นค่าประมาณจากการวิเคราะห์พิกเซลร่วมกับ AI เนื่องจากสภาพแสง กล้อง และสมดุลสีขาวอาจส่งผลต่อสีที่ปรากฏ",
+            disclaimerTh = "ค่าสีและสัญลักษณ์คำนวณจากค่าพิกเซล CIE L*a*b* การปรับสมดุลแสงขาว ร่วมกับ AI",
             shadeDescriptionEn = shade.labelEn,
             confidenceLabelEn = confidenceLabelEn,
             lightingWarningEn = effectiveLighting.warningEn,
             analysisNoteEn = analysisNoteEn,
-            disclaimerEn = "Color names and symbols are estimated from pixel telemetry and AI. Lighting and white balance may affect appearance.",
-            fruitRipeness = null
+            disclaimerEn = "Color names and symbols are estimated from CIE L*a*b* pixel telemetry, white balance, and AI.",
+            fruitRipeness = null,
+            labText = labText,
+            calibrationSummaryTh = calPartsTh.takeIf { it.isNotEmpty() }?.joinToString(" • "),
+            calibrationSummaryEn = calPartsEn.takeIf { it.isNotEmpty() }?.joinToString(" • ")
         )
     }
 

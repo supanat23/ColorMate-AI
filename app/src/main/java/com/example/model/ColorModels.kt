@@ -1,5 +1,7 @@
 package com.example.model
 
+import java.util.Locale
+
 enum class AppLanguage(
     val id: String,
     val labelTh: String,
@@ -34,6 +36,9 @@ enum class AppLanguage(
     companion object {
         fun fromId(id: String?): AppLanguage =
             entries.firstOrNull { it.id == id } ?: THAI
+
+        fun systemDefault(locale: Locale = Locale.getDefault()): AppLanguage =
+            if (locale.language.equals("th", ignoreCase = true)) THAI else ENGLISH
     }
 }
 
@@ -79,6 +84,14 @@ enum class ColorVisionProfile(
         descriptionTh = "มองเห็นเป็นโทนขาว–ดำ–เทา ไม่เห็นสีสัน เน้นแยกด้วยระดับความสว่างและสัญลักษณ์ ColorADD",
         descriptionEn = "Sees in grayscale luminance only; relies on brightness contrast and ColorADD symbols."
     );
+
+    fun shortBadge(language: AppLanguage): String = when (this) {
+        NONE -> language.pickPrimary("ทั่วไป", "General")
+        PROTAN -> "Protan"
+        DEUTAN -> "Deutan"
+        TRITAN -> "Tritan"
+        ACHROMATOPSIA -> language.pickPrimary("ขาว-ดำ", "Mono")
+    }
 
     companion object {
         fun fromId(id: String?): ColorVisionProfile =
@@ -246,6 +259,55 @@ data class DetectedColorChip(
     val colorAddMapping: ColorAddMapping
 )
 
+enum class WhiteBalanceMode(
+    val id: String,
+    val labelTh: String,
+    val labelEn: String
+) {
+    OFF(
+        id = "off",
+        labelTh = "ปิดสมดุลแสง",
+        labelEn = "WB Off"
+    ),
+    AUTO_GRAY_WORLD(
+        id = "auto",
+        labelTh = "สมดุลแสงอัตโนมัติ",
+        labelEn = "Auto WB"
+    ),
+    WHITE_CARD(
+        id = "white_card",
+        labelTh = "เทียบสีขาวแล้ว",
+        labelEn = "White Card"
+    )
+}
+
+data class WhiteCalibrationProfile(
+    val refR: Int,
+    val refG: Int,
+    val refB: Int,
+    val gainR: Float,
+    val gainG: Float,
+    val gainB: Float
+) {
+    val refHexCode: String
+        get() = String.format("#%02X%02X%02X", refR.coerceIn(0, 255), refG.coerceIn(0, 255), refB.coerceIn(0, 255))
+}
+
+enum class AmbientLightStatus {
+    VERY_DARK,
+    DIM,
+    OPTIMAL,
+    VERY_BRIGHT,
+    UNAVAILABLE
+}
+
+data class AmbientLightReading(
+    val lux: Float?,
+    val status: AmbientLightStatus,
+    val labelTh: String,
+    val labelEn: String
+)
+
 data class PixelSampleResult(
     val hexCode: String,
     val r: Int,
@@ -261,7 +323,17 @@ data class PixelSampleResult(
     val estimatedShade: ShadeIntensity,
     val estimatedNameTh: String,
     val estimatedNameEn: String,
-    val imageDistinctColors: List<DetectedColorChip>
+    val imageDistinctColors: List<DetectedColorChip>,
+    val rawHexCode: String = hexCode,
+    val rawR: Int = r,
+    val rawG: Int = g,
+    val rawB: Int = b,
+    val labL: Float = 0f,
+    val labA: Float = 0f,
+    val labB: Float = 0f,
+    val whiteBalanceApplied: Boolean = false,
+    val calibrationMode: WhiteBalanceMode = WhiteBalanceMode.OFF,
+    val ambientLux: Float? = null
 )
 
 data class ColorConfusionWarning(
@@ -299,5 +371,8 @@ data class ColorAnalysisResult(
     val lightingWarningEn: String? = lightingCondition.warningEn,
     val analysisNoteEn: String = "",
     val disclaimerEn: String = "Color names and symbols are estimated from pixel telemetry and AI. Lighting and white balance may affect appearance.",
-    val fruitRipeness: FruitRipenessAssessment? = null
+    val fruitRipeness: FruitRipenessAssessment? = null,
+    val labText: String = "",
+    val calibrationSummaryTh: String? = null,
+    val calibrationSummaryEn: String? = null
 )

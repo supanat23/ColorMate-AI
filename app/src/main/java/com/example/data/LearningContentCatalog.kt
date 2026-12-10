@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.color.ColorAddCatalog
+import com.example.model.AppLanguage
 import com.example.model.ColorAddMapping
 import com.example.model.ColorFamily
 import com.example.model.ShadeIntensity
@@ -12,7 +13,10 @@ data class ColorLessonItem(
     val titleTh: String,
     val summaryTh: String,
     val examples: List<LessonColorExample>
-)
+) {
+    fun levelLabel(language: AppLanguage): String =
+        language.pickPrimary("ระดับ $levelNumber", "Level $levelNumber")
+}
 
 data class LessonColorExample(
     val colorNameTh: String,
@@ -47,7 +51,7 @@ object LearningContentCatalog {
         ColorLessonItem(
             id = "lesson_1_basics",
             levelNumber = 1,
-            levelLabelTh = "ระดับเริ่มต้น",
+            levelLabelTh = "ระดับ 1",
             titleTh = "บทที่ 1: รู้จักระบบ ColorADD และ 5 สัญลักษณ์พื้นฐาน",
             summaryTh = "ระบบ ColorADD ออกแบบโดย Miguel Neiva เพื่อให้ผู้มีภาวะตาบอดสีระบุสีได้ด้วย 'สัญลักษณ์แม่สี 3 สี' (แดง เหลือง น้ำเงิน) ร่วมกับ 'ขาว' (สว่าง) และ 'ดำ' (เข้ม) รวมเป็น 5 สัญลักษณ์พื้นฐาน",
             examples = listOf(
@@ -61,7 +65,7 @@ object LearningContentCatalog {
         ColorLessonItem(
             id = "lesson_2_secondary",
             levelNumber = 2,
-            levelLabelTh = "ระดับกลาง",
+            levelLabelTh = "ระดับ 2",
             titleTh = "บทที่ 2: การผสมสัญลักษณ์เพื่อแทนสีขั้นที่ 2",
             summaryTh = "เมื่อเข้าใจแม่สีพื้นฐานแล้ว เราสามารถนำสัญลักษณ์มาประกอบกันเหมือนหลักการผสมสีจริง เช่น แดง + เหลือง = ส้ม, เหลือง + น้ำเงิน = เขียว, แดง + น้ำเงิน = ม่วง",
             examples = listOf(
@@ -73,7 +77,7 @@ object LearningContentCatalog {
         ColorLessonItem(
             id = "lesson_3_shades",
             levelNumber = 3,
-            levelLabelTh = "ระดับต่อยอด",
+            levelLabelTh = "ระดับ 3",
             titleTh = "บทที่ 3: เฉดสีอ่อน–เข้ม และการแทนสีชมพู น้ำตาล เทา",
             summaryTh = "ต้องการบอกความอ่อนหรือเข้มของสี ให้เพิ่มสัญลักษณ์ 'สีขาว' สำหรับโทนอ่อน (เช่น ชมพู = แดง+ขาว, ฟ้า = น้ำเงิน+ขาว) และเพิ่ม 'สีดำ' สำหรับโทนเข้ม (เช่น กรมท่า = น้ำเงิน+ดำ)",
             examples = listOf(
@@ -87,7 +91,7 @@ object LearningContentCatalog {
         ColorLessonItem(
             id = "lesson_4_daily_life",
             levelNumber = 4,
-            levelLabelTh = "ประยุกต์ใช้จริง",
+            levelLabelTh = "ระดับ 4",
             titleTh = "บทที่ 4: การใช้ ColorADD ในชีวิตประจำวันอย่างมั่นใจ",
             summaryTh = "หลัก ColorADD ถูกใช้บนป้ายเสื้อผ้า ดินสอสี กล่องยา และระบบขนส่งสาธารณะ การจำสูตรผสมจะช่วยให้คุณจับคู่สีเสื้อผ้า อ่านแผนภูมิ หรือแยกสีคู่เสี่ยงสับสนได้แม่นยำขึ้น",
             examples = listOf(

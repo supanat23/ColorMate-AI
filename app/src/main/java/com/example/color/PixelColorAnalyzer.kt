@@ -10,6 +10,7 @@ import com.example.model.FruitType
 import com.example.model.LightingCondition
 import com.example.model.PixelSampleResult
 import com.example.model.ShadeIntensity
+import com.example.model.WhiteBalanceMode
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -53,11 +54,20 @@ object PixelColorAnalyzer {
     fun analyzeBitmapRegion(
         bitmap: Bitmap,
         normalizedX: Float = 0.5f,
-        normalizedY: Float = 0.5f
+        normalizedY: Float = 0.5f,
+        gains: RgbChannelGains = RgbChannelGains(),
+        ambientLux: Float? = null
     ): PixelSampleResult {
-        val (r, g, b) = sampleMedianRgb(bitmap, normalizedX, normalizedY)
-        val distinctColors = extractDistinctImageColors(bitmap)
-        return analyzeRgb(r, g, b, distinctColors)
+        val (r, g, b) = sampleRawMedianRgb(bitmap, normalizedX, normalizedY)
+        val distinctColors = extractDistinctImageColors(bitmap, gains)
+        return analyzeRgb(
+            r = r,
+            g = g,
+            b = b,
+            distinctColors = distinctColors,
+            gains = gains,
+            ambientLux = ambientLux
+        )
     }
 
     /**
@@ -68,13 +78,22 @@ object PixelColorAnalyzer {
         bitmap: Bitmap,
         normalizedX: Float = 0.5f,
         normalizedY: Float = 0.5f,
-        distinctColors: List<DetectedColorChip> = emptyList()
+        distinctColors: List<DetectedColorChip> = emptyList(),
+        gains: RgbChannelGains = RgbChannelGains(),
+        ambientLux: Float? = null
     ): PixelSampleResult {
-        val (r, g, b) = sampleMedianRgb(bitmap, normalizedX, normalizedY)
-        return analyzeRgb(r, g, b, distinctColors)
+        val (r, g, b) = sampleRawMedianRgb(bitmap, normalizedX, normalizedY)
+        return analyzeRgb(
+            r = r,
+            g = g,
+            b = b,
+            distinctColors = distinctColors,
+            gains = gains,
+            ambientLux = ambientLux
+        )
     }
 
-    private fun sampleMedianRgb(
+    fun sampleRawMedianRgb(
         bitmap: Bitmap,
         normalizedX: Float,
         normalizedY: Float
@@ -111,26 +130,38 @@ object PixelColorAnalyzer {
         r: Int,
         g: Int,
         b: Int,
-        distinctColors: List<DetectedColorChip> = emptyList()
+        distinctColors: List<DetectedColorChip> = emptyList(),
+        gains: RgbChannelGains = RgbChannelGains(),
+        ambientLux: Float? = null
     ): PixelSampleResult {
-        val clampedR = r.coerceIn(0, 255)
-        val clampedG = g.coerceIn(0, 255)
-        val clampedB = b.coerceIn(0, 255)
+        val rawR = r.coerceIn(0, 255)
+        val rawG = g.coerceIn(0, 255)
+        val rawB = b.coerceIn(0, 255)
+        val rawHex = String.format("#%02X%02X%02X", rawR, rawG, rawB)
+
+        val wbApplied = gains.mode != WhiteBalanceMode.OFF && gains.hasAdjustment
+        val (clampedR, clampedG, clampedB) = if (wbApplied) {
+            gains.applyTo(rawR, rawG, rawB)
+        } else {
+            Triple(rawR, rawG, rawB)
+        }
 
         val hex = String.format("#%02X%02X%02X", clampedR, clampedG, clampedB)
         val rgbInt = packRgb(clampedR, clampedG, clampedB)
 
         val (hue, sat, value) = rgbToHsv(clampedR, clampedG, clampedB)
         val luminance = (0.2126f * clampedR + 0.7152f * clampedG + 0.0722f * clampedB) / 255f
+        val lab = CieLabColorSpace.rgbToLab(clampedR, clampedG, clampedB)
 
         val lighting = when {
-            value < 0.14f || luminance < 0.08f -> LightingCondition.TOO_DARK
-            luminance > 0.94f && sat < 0.12f -> LightingCondition.TOO_BRIGHT
+            value < 0.14f || luminance < 0.08f || (ambientLux != null && ambientLux < 20f && luminance < 0.25f) ->
+                LightingCondition.TOO_DARK
+            (luminance > 0.94f && sat < 0.12f) || (ambientLux != null && ambientLux > 15_000f && luminance > 0.85f) ->
+                LightingCondition.TOO_BRIGHT
             else -> LightingCondition.NORMAL
         }
 
-        val (family, shade) = classifyHsv(hue, sat, value)
-        val (nameTh, nameEn) = buildThaiAndEnglishColorName(family, shade, hue, sat, value)
+        val perceptual = CieLabColorSpace.classifyPerceptually(clampedR, clampedG, clampedB)
 
         return PixelSampleResult(
             hexCode = hex,
@@ -143,15 +174,28 @@ object PixelColorAnalyzer {
             value = value,
             luminance = luminance,
             lightingCondition = lighting,
-            estimatedFamily = family,
-            estimatedShade = shade,
-            estimatedNameTh = nameTh,
-            estimatedNameEn = nameEn,
-            imageDistinctColors = distinctColors
+            estimatedFamily = perceptual.family,
+            estimatedShade = perceptual.shade,
+            estimatedNameTh = perceptual.nameTh,
+            estimatedNameEn = perceptual.nameEn,
+            imageDistinctColors = distinctColors,
+            rawHexCode = rawHex,
+            rawR = rawR,
+            rawG = rawG,
+            rawB = rawB,
+            labL = lab.l.toFloat(),
+            labA = lab.a.toFloat(),
+            labB = lab.b.toFloat(),
+            whiteBalanceApplied = wbApplied,
+            calibrationMode = gains.mode,
+            ambientLux = ambientLux
         )
     }
 
-    fun extractDistinctImageColors(bitmap: Bitmap): List<DetectedColorChip> {
+    fun extractDistinctImageColors(
+        bitmap: Bitmap,
+        gains: RgbChannelGains = RgbChannelGains()
+    ): List<DetectedColorChip> {
         val gridCols = 14
         val gridRows = 14
         val width = bitmap.width.coerceAtLeast(1)
@@ -165,12 +209,9 @@ object PixelColorAnalyzer {
             for (col in 1 until gridCols) {
                 val x = (col.toFloat() / gridCols * width).roundToInt().coerceIn(0, width - 1)
                 val px = bitmap.getPixel(x, y)
-                val r = Color.red(px)
-                val g = Color.green(px)
-                val b = Color.blue(px)
-                val (h, s, v) = rgbToHsv(r, g, b)
-                val (family, _) = classifyHsv(h, s, v)
-                bucketCounts.getOrPut(family) { mutableListOf() }.add(Triple(r, g, b))
+                val (r, g, b) = gains.applyTo(Color.red(px), Color.green(px), Color.blue(px))
+                val match = CieLabColorSpace.classifyPerceptually(r, g, b)
+                bucketCounts.getOrPut(match.family) { mutableListOf() }.add(Triple(r, g, b))
                 totalSamples++
             }
         }
@@ -185,17 +226,16 @@ object PixelColorAnalyzer {
                 val avgR = samples.map { it.first }.average().roundToInt().coerceIn(0, 255)
                 val avgG = samples.map { it.second }.average().roundToInt().coerceIn(0, 255)
                 val avgB = samples.map { it.third }.average().roundToInt().coerceIn(0, 255)
-                val (h, s, v) = rgbToHsv(avgR, avgG, avgB)
-                val (_, shade) = classifyHsv(h, s, v)
-                val (nameTh, nameEn) = buildThaiAndEnglishColorName(family, shade, h, s, v)
+                val match = CieLabColorSpace.classifyPerceptually(avgR, avgG, avgB)
+                val finalFamily = match.family
                 DetectedColorChip(
-                    family = family,
-                    shade = shade,
-                    nameTh = nameTh,
-                    nameEn = nameEn,
+                    family = finalFamily,
+                    shade = match.shade,
+                    nameTh = match.nameTh,
+                    nameEn = match.nameEn,
                     hexCode = String.format("#%02X%02X%02X", avgR, avgG, avgB),
                     rgbInt = packRgb(avgR, avgG, avgB),
-                    colorAddMapping = ColorAddCatalog.resolve(family, shade)
+                    colorAddMapping = ColorAddCatalog.resolve(finalFamily, match.shade)
                 )
             }
     }
@@ -429,6 +469,28 @@ object PixelColorAnalyzer {
             )
         }
 
+        val labText = "CIE L*a*b*: L* ${pixelSample.labL.roundToInt()} • a* ${pixelSample.labA.roundToInt()} • b* ${pixelSample.labB.roundToInt()}"
+        val calPartsTh = buildList {
+            if (pixelSample.calibrationMode == WhiteBalanceMode.WHITE_CARD) {
+                add("เทียบสีขาวอ้างอิงแล้ว")
+            } else if (pixelSample.calibrationMode == WhiteBalanceMode.AUTO_GRAY_WORLD) {
+                add(if (pixelSample.whiteBalanceApplied) "ปรับสมดุลแสงขาวอัตโนมัติ (จาก ${pixelSample.rawHexCode})" else "สมดุลแสงอัตโนมัติ (แสงปกติ)")
+            }
+            pixelSample.ambientLux?.let { lux ->
+                add("เซนเซอร์แสง ${lux.roundToInt()} lx")
+            }
+        }
+        val calPartsEn = buildList {
+            if (pixelSample.calibrationMode == WhiteBalanceMode.WHITE_CARD) {
+                add("White card calibrated")
+            } else if (pixelSample.calibrationMode == WhiteBalanceMode.AUTO_GRAY_WORLD) {
+                add(if (pixelSample.whiteBalanceApplied) "Auto white-balance applied (raw ${pixelSample.rawHexCode})" else "Auto WB active")
+            }
+            pixelSample.ambientLux?.let { lux ->
+                add("Ambient ${lux.roundToInt()} lx")
+            }
+        }
+
         return ColorAnalysisResult(
             objectNameTh = selectedFruit?.nameTh ?: "จุดที่เลือกในภาพ",
             objectNameEn = selectedFruit?.nameEn ?: "Selected Target Area",
@@ -449,13 +511,16 @@ object PixelColorAnalyzer {
             confusionWarning = confusionWarning,
             analysisNoteTh = noteTh,
             analyzedOnline = false,
-            disclaimerTh = "ค่าสีและสัญลักษณ์คำนวณจากค่าพิกเซลจริงในจุดที่เลือก เนื่องจากสภาพแสงและสมดุลสีขาวอาจส่งผลต่อสีที่ปรากฏ",
+            disclaimerTh = "ค่าสีและสัญลักษณ์คำนวณจากค่าพิกเซลจริงในระบบ CIE L*a*b* และ CIEDE2000 พร้อมการปรับสมดุลแสงขาว",
             shadeDescriptionEn = shade.labelEn,
             confidenceLabelEn = confidenceLabelEn,
             lightingWarningEn = pixelSample.lightingCondition.warningEn,
             analysisNoteEn = noteEn,
-            disclaimerEn = "Color names and symbols are calculated from real pixel telemetry. Lighting and white balance may affect appearance.",
-            fruitRipeness = fruitRipeness
+            disclaimerEn = "Color names and symbols are calculated using CIE L*a*b*, CIEDE2000, and white-balance telemetry.",
+            fruitRipeness = fruitRipeness,
+            labText = labText,
+            calibrationSummaryTh = calPartsTh.takeIf { it.isNotEmpty() }?.joinToString(" • "),
+            calibrationSummaryEn = calPartsEn.takeIf { it.isNotEmpty() }?.joinToString(" • ")
         )
     }
 

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 private val Context.colorMateDataStore: DataStore<Preferences> by preferencesDataStore(name = "colormate_prefs")
 
 data class UserPreferences(
+    val hasCompletedLanguageSetup: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
     val visionProfile: ColorVisionProfile = ColorVisionProfile.DEUTAN,
     val themeProfileOverride: ColorVisionProfile? = null,
@@ -50,6 +51,7 @@ data class UserPreferences(
 class UserPreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val HAS_COMPLETED_LANGUAGE_SETUP = booleanPreferencesKey("has_completed_language_setup")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val VISION_PROFILE = stringPreferencesKey("vision_profile")
         val THEME_PROFILE_OVERRIDE = stringPreferencesKey("theme_profile_override")
@@ -82,8 +84,13 @@ class UserPreferencesRepository(private val context: Context) {
         val resolvedOverride = storedOverride?.let { id ->
             ColorVisionProfile.entries.firstOrNull { it.id == id }
         }
+        val hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false
+        val hasCompletedLanguageSetup = prefs[Keys.HAS_COMPLETED_LANGUAGE_SETUP] ?: hasCompletedOnboarding
+        val resolvedLanguage = prefs[Keys.APP_LANGUAGE]?.let { AppLanguage.fromId(it) }
+            ?: AppLanguage.systemDefault()
         UserPreferences(
-            hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
+            hasCompletedLanguageSetup = hasCompletedLanguageSetup,
+            hasCompletedOnboarding = hasCompletedOnboarding,
             visionProfile = ColorVisionProfile.fromId(prefs[Keys.VISION_PROFILE]),
             themeProfileOverride = resolvedOverride,
             cameraVisionMode = resolvedMode,
@@ -94,7 +101,7 @@ class UserPreferencesRepository(private val context: Context) {
             hapticEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
             speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.6f, 1.6f),
             fontScale = (prefs[Keys.FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.4f),
-            appLanguage = AppLanguage.fromId(prefs[Keys.APP_LANGUAGE]),
+            appLanguage = resolvedLanguage,
             confusionAlertEnabled = prefs[Keys.CONFUSION_ALERT_ENABLED] ?: true,
             completedLessons = prefs[Keys.COMPLETED_LESSONS] ?: emptySet(),
             bestMatchingScore = prefs[Keys.BEST_MATCHING_SCORE] ?: 0,
@@ -102,6 +109,13 @@ class UserPreferencesRepository(private val context: Context) {
             quizAttempts = prefs[Keys.QUIZ_ATTEMPTS] ?: 0,
             githubRepo = prefs[Keys.GITHUB_REPO]?.ifBlank { BuildConfig.GITHUB_REPO } ?: BuildConfig.GITHUB_REPO
         )
+    }
+
+    suspend fun completeLanguageSetup(language: AppLanguage) {
+        context.colorMateDataStore.edit { prefs ->
+            prefs[Keys.APP_LANGUAGE] = language.id
+            prefs[Keys.HAS_COMPLETED_LANGUAGE_SETUP] = true
+        }
     }
 
     suspend fun completeOnboarding(
@@ -174,7 +188,10 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     suspend fun setAppLanguage(language: AppLanguage) {
-        context.colorMateDataStore.edit { it[Keys.APP_LANGUAGE] = language.id }
+        context.colorMateDataStore.edit { prefs ->
+            prefs[Keys.APP_LANGUAGE] = language.id
+            prefs[Keys.HAS_COMPLETED_LANGUAGE_SETUP] = true
+        }
     }
 
     suspend fun setConfusionAlertEnabled(enabled: Boolean) {

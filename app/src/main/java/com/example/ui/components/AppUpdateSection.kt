@@ -131,7 +131,7 @@ fun AppUpdateSection(
                     onSaveGithubRepo(it)
                 },
                 label = { Text("GitHub Repository (owner/repo)") },
-                placeholder = { Text("เช่น username/colormate-ai") },
+                placeholder = { Text("เช่น username/colorsense-ai") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()

@@ -17,10 +17,12 @@ import com.example.BuildConfig
 import com.example.ai.ColorAnalysisService
 import com.example.ai.GeminiColorAnalyzer
 import com.example.color.ColorAddAssetRepository
+import com.example.color.ColorCalibrationEngine
 import com.example.color.ColorComparator
 import com.example.color.FruitRipenessAnalyzer
 import com.example.color.OfficialSymbolAssetStatus
 import com.example.color.PixelColorAnalyzer
+import com.example.color.RgbChannelGains
 import com.example.data.UserPreferences
 import com.example.data.UserPreferencesRepository
 import com.example.data.history.ColorMateDatabase
@@ -37,6 +39,8 @@ import com.example.model.ColorFamily
 import com.example.model.ColorVisionProfile
 import com.example.model.FruitType
 import com.example.model.PixelSampleResult
+import com.example.model.WhiteBalanceMode
+import com.example.model.WhiteCalibrationProfile
 import com.example.update.GitHubReleaseChecker
 import com.example.update.GitHubReleaseInfo
 import com.example.update.ReleaseCheckOutcome
@@ -47,6 +51,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,14 +134,15 @@ class ColorMateViewModel(
     private val scanHistoryRepository: ScanHistoryRepository = ScanHistoryRepository(
         dao = ColorMateDatabase.getInstance(appContext).scanHistoryDao(),
         thumbnailDir = File(appContext.filesDir, "scan_thumbs")
-    )
+    ),
+    private val isNetworkAvailable: (() -> Boolean)? = null
 ) : ViewModel() {
 
     val preferences: StateFlow<UserPreferences> = preferencesRepository.preferencesFlow
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = UserPreferences()
+            started = SharingStarted.Eagerly,
+            initialValue = UserPreferences(appLanguage = AppLanguage.systemDefault())
         )
 
     val scanHistory: StateFlow<List<ScanHistoryEntity>> = scanHistoryRepository.historyFlow
@@ -164,6 +170,22 @@ class ColorMateViewModel(
     private val _dualCompareState = MutableStateFlow(DualCompareState())
     val dualCompareState: StateFlow<DualCompareState> = _dualCompareState.asStateFlow()
 
+    private val _whiteBalanceMode = MutableStateFlow(WhiteBalanceMode.AUTO_GRAY_WORLD)
+    val whiteBalanceMode: StateFlow<WhiteBalanceMode> = _whiteBalanceMode.asStateFlow()
+
+    private val _whiteCardProfile = MutableStateFlow<WhiteCalibrationProfile?>(null)
+    val whiteCardProfile: StateFlow<WhiteCalibrationProfile?> = _whiteCardProfile.asStateFlow()
+
+    private val _isPickingWhiteCard = MutableStateFlow(false)
+    val isPickingWhiteCard: StateFlow<Boolean> = _isPickingWhiteCard.asStateFlow()
+
+    private val _ambientLux = MutableStateFlow<Float?>(null)
+    val ambientLux: StateFlow<Float?> = _ambientLux.asStateFlow()
+
+    private var cachedAutoWbGains: RgbChannelGains? = null
+    private var analyzeJob: Job? = null
+    private var imageSessionToken: Long = 0L
+
     private val _volumeCameraEvents = MutableSharedFlow<VolumeCameraAction>(extraBufferCapacity = 4)
     val volumeCameraEvents: SharedFlow<VolumeCameraAction> = _volumeCameraEvents.asSharedFlow()
 
@@ -186,16 +208,33 @@ class ColorMateViewModel(
     ) {
         val clampedX = initialNormX.coerceIn(0.02f, 0.98f)
         val clampedY = initialNormY.coerceIn(0.02f, 0.98f)
-        // Reset fruit selection when starting a new image so color analysis stays default
+        analyzeJob?.cancel()
+        analyzeJob = null
+        imageSessionToken += 1L
+        val captureToken = imageSessionToken
+        // Reset fruit selection & compare state when starting a new image so color analysis stays default
         _selectedFruit.value = null
         _dualCompareState.value = DualCompareState()
+        _isPickingWhiteCard.value = false
         viewModelScope.launch {
             val prepared = withContext(Dispatchers.Default) {
                 scaleBitmapMax(bitmap, 1600)
             }
-            val sample = withContext(Dispatchers.Default) {
-                PixelColorAnalyzer.analyzeBitmapRegion(prepared, clampedX, clampedY)
+            val autoGains = withContext(Dispatchers.Default) {
+                ColorCalibrationEngine.estimateAutoWhiteBalanceGains(prepared)
             }
+            cachedAutoWbGains = autoGains
+            val effectiveGains = currentEffectiveGains(prepared)
+            val sample = withContext(Dispatchers.Default) {
+                PixelColorAnalyzer.analyzeBitmapRegion(
+                    bitmap = prepared,
+                    normalizedX = clampedX,
+                    normalizedY = clampedY,
+                    gains = effectiveGains,
+                    ambientLux = _ambientLux.value
+                )
+            }
+            if (captureToken != imageSessionToken) return@launch
             _scanState.value = ScanUiState.PreviewCaptured(
                 bitmap = prepared,
                 normX = clampedX,
@@ -249,11 +288,20 @@ class ColorMateViewModel(
         }
         val clampedX = normX.coerceIn(0.01f, 0.99f)
         val clampedY = normY.coerceIn(0.01f, 0.99f)
+
+        if (_isPickingWhiteCard.value) {
+            calibrateWhiteCardFromPoint(clampedX, clampedY)
+            return
+        }
+
+        val gains = currentEffectiveGains(preview.bitmap)
         val updatedSample = PixelColorAnalyzer.analyzeCenterPatchQuick(
             bitmap = preview.bitmap,
             normalizedX = clampedX,
             normalizedY = clampedY,
-            distinctColors = preview.pixelSample.imageDistinctColors
+            distinctColors = preview.pixelSample.imageDistinctColors,
+            gains = gains,
+            ambientLux = _ambientLux.value
         )
 
         val compare = _dualCompareState.value
@@ -281,11 +329,14 @@ class ColorMateViewModel(
         }
         val bx = if (preview.normX < 0.5f) 0.75f else 0.25f
         val by = preview.normY
+        val gains = currentEffectiveGains(preview.bitmap)
         val sampleB = PixelColorAnalyzer.analyzeCenterPatchQuick(
             bitmap = preview.bitmap,
             normalizedX = bx,
             normalizedY = by,
-            distinctColors = preview.pixelSample.imageDistinctColors
+            distinctColors = preview.pixelSample.imageDistinctColors,
+            gains = gains,
+            ambientLux = _ambientLux.value
         )
         _dualCompareState.value = DualCompareState(
             isCompareMode = true,
@@ -294,6 +345,108 @@ class ColorMateViewModel(
             pointBNormY = by,
             sampleB = sampleB
         )
+    }
+
+    fun updateAmbientLux(lux: Float?) {
+        _ambientLux.value = lux
+    }
+
+    fun toggleAutoWhiteBalance() {
+        val nextMode = when (_whiteBalanceMode.value) {
+            WhiteBalanceMode.OFF -> if (_whiteCardProfile.value != null) WhiteBalanceMode.WHITE_CARD else WhiteBalanceMode.AUTO_GRAY_WORLD
+            WhiteBalanceMode.AUTO_GRAY_WORLD -> WhiteBalanceMode.OFF
+            WhiteBalanceMode.WHITE_CARD -> WhiteBalanceMode.AUTO_GRAY_WORLD
+        }
+        _whiteBalanceMode.value = nextMode
+        _isPickingWhiteCard.value = false
+        recalculateActiveSamples()
+    }
+
+    fun toggleWhiteCardPickMode() {
+        _isPickingWhiteCard.value = !_isPickingWhiteCard.value
+    }
+
+    fun calibrateWhiteCardFromPoint(normX: Float, normY: Float): Boolean {
+        val preview = _scanState.value as? ScanUiState.PreviewCaptured ?: return false
+        val (rawR, rawG, rawB) = PixelColorAnalyzer.sampleRawMedianRgb(preview.bitmap, normX, normY)
+        return calibrateWhiteCardFromRgb(rawR, rawG, rawB)
+    }
+
+    fun calibrateWhiteCardFromRgb(rawR: Int, rawG: Int, rawB: Int): Boolean {
+        val profile = ColorCalibrationEngine.buildWhiteCardProfile(rawR, rawG, rawB) ?: run {
+            _isPickingWhiteCard.value = false
+            return false
+        }
+        _whiteCardProfile.value = profile
+        _whiteBalanceMode.value = WhiteBalanceMode.WHITE_CARD
+        _isPickingWhiteCard.value = false
+        recalculateActiveSamples()
+        return true
+    }
+
+    fun clearWhiteCardCalibration() {
+        _whiteCardProfile.value = null
+        _isPickingWhiteCard.value = false
+        if (_whiteBalanceMode.value == WhiteBalanceMode.WHITE_CARD) {
+            _whiteBalanceMode.value = WhiteBalanceMode.AUTO_GRAY_WORLD
+        }
+        recalculateActiveSamples()
+    }
+
+    private fun currentEffectiveGains(bitmap: Bitmap? = null): RgbChannelGains {
+        return ColorCalibrationEngine.resolveEffectiveGains(
+            mode = _whiteBalanceMode.value,
+            whiteCard = _whiteCardProfile.value,
+            bitmap = bitmap,
+            cachedAutoGains = cachedAutoWbGains
+        )
+    }
+
+    private fun recalculateActiveSamples() {
+        val preview = _scanState.value as? ScanUiState.PreviewCaptured ?: return
+        val sessionToken = imageSessionToken
+        val mode = _whiteBalanceMode.value
+        val card = _whiteCardProfile.value
+        val cachedAuto = cachedAutoWbGains
+        val lux = _ambientLux.value
+        val compare = _dualCompareState.value
+        viewModelScope.launch {
+            val (updatedSample, updatedB) = withContext(Dispatchers.Default) {
+                val gains = ColorCalibrationEngine.resolveEffectiveGains(
+                    mode = mode,
+                    whiteCard = card,
+                    bitmap = preview.bitmap,
+                    cachedAutoGains = cachedAuto
+                )
+                val mainSample = PixelColorAnalyzer.analyzeBitmapRegion(
+                    bitmap = preview.bitmap,
+                    normalizedX = preview.normX,
+                    normalizedY = preview.normY,
+                    gains = gains,
+                    ambientLux = lux
+                )
+                val bSample = if (compare.isCompareMode) {
+                    PixelColorAnalyzer.analyzeCenterPatchQuick(
+                        bitmap = preview.bitmap,
+                        normalizedX = compare.pointBNormX,
+                        normalizedY = compare.pointBNormY,
+                        distinctColors = mainSample.imageDistinctColors,
+                        gains = gains,
+                        ambientLux = lux
+                    )
+                } else {
+                    null
+                }
+                mainSample to bSample
+            }
+            if (sessionToken != imageSessionToken) return@launch
+            val currentPreview = _scanState.value as? ScanUiState.PreviewCaptured ?: return@launch
+            if (currentPreview.bitmap !== preview.bitmap) return@launch
+            _scanState.value = currentPreview.copy(pixelSample = updatedSample)
+            if (updatedB != null && _dualCompareState.value.isCompareMode) {
+                _dualCompareState.value = _dualCompareState.value.copy(sampleB = updatedB)
+            }
+        }
     }
 
     fun setCompareActivePoint(isPointB: Boolean) {
@@ -345,11 +498,14 @@ class ColorMateViewModel(
         val currentPrefs = preferences.value
         val cachedDistinct = (_scanState.value as? ScanUiState.PreviewCaptured)?.pixelSample?.imageDistinctColors
             ?: PixelColorAnalyzer.extractDistinctImageColors(ready.bitmap)
+        val gains = currentEffectiveGains(ready.bitmap)
         val updatedSample = PixelColorAnalyzer.analyzeCenterPatchQuick(
             bitmap = ready.bitmap,
             normalizedX = clampedX,
             normalizedY = clampedY,
-            distinctColors = cachedDistinct
+            distinctColors = cachedDistinct,
+            gains = gains,
+            ambientLux = _ambientLux.value
         )
         val updatedResult = PixelColorAnalyzer.buildLocalColorAnalysisResult(
             pixelSample = updatedSample,
@@ -443,9 +599,11 @@ class ColorMateViewModel(
             return
         }
 
+        analyzeJob?.cancel()
+        val activeSession = imageSessionToken
         _scanState.value = ScanUiState.Analyzing(bitmap, normX, normY, pixelSample)
 
-        viewModelScope.launch {
+        analyzeJob = viewModelScope.launch {
             val rawResult = try {
                 colorAnalysisService.analyzeColor(
                     bitmap = bitmap,
@@ -480,6 +638,8 @@ class ColorMateViewModel(
                     )
                 }
             }
+
+            if (activeSession != imageSessionToken) return@launch
 
             // Evaluate ripeness only when user explicitly selected a fruit
             val finalResult = if (activeFruit != null) {
@@ -536,7 +696,11 @@ class ColorMateViewModel(
     }
 
     fun resetToLiveCamera() {
+        analyzeJob?.cancel()
+        analyzeJob = null
+        imageSessionToken += 1L
         voiceAssistant.stop()
+        _isPickingWhiteCard.value = false
         _dualCompareState.value = DualCompareState()
         _scanState.value = ScanUiState.LiveCamera
     }
@@ -647,6 +811,10 @@ class ColorMateViewModel(
 
     fun stopSpeaking() {
         voiceAssistant.stop()
+    }
+
+    fun completeLanguageSetup(language: AppLanguage) {
+        viewModelScope.launch { preferencesRepository.completeLanguageSetup(language) }
     }
 
     fun completeOnboarding(
@@ -793,6 +961,7 @@ class ColorMateViewModel(
     }
 
     private fun isNetworkConnected(): Boolean {
+        isNetworkAvailable?.let { return it() }
         val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return true
         val network = cm.activeNetwork ?: return false

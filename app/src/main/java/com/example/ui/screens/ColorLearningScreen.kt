@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.color.OfficialSymbolAssetStatus
 import com.example.data.LearningContentCatalog
+import com.example.data.QuizQuestion
 import com.example.data.UserPreferences
 import com.example.model.AppLanguage
 import com.example.model.ColorAddMapping
@@ -95,6 +96,7 @@ fun ColorLearningScreen(
     onRecordQuizResult: (Int) -> Unit,
     onSpeakText: (String) -> Unit,
     onSpeakBilingual: ((String, String) -> Unit)? = null,
+    quizQuestionShuffler: (List<QuizQuestion>) -> List<QuizQuestion> = { it.shuffled() },
     onBack: () -> Unit
 ) {
     val lang = preferences.appLanguage
@@ -194,6 +196,7 @@ fun ColorLearningScreen(
                     attempts = preferences.quizAttempts,
                     voiceEnabled = preferences.voiceEnabled,
                     resolveAssetStatus = resolveAssetStatus,
+                    questionShuffler = quizQuestionShuffler,
                     onRecordQuizResult = onRecordQuizResult,
                     onSpeakText = onSpeakText,
                     onSpeakBilingual = onSpeakBilingual
@@ -313,13 +316,14 @@ private fun LessonsTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val levelText = lesson.levelLabel(lang)
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = if (isDone) adaptiveColors.successContainer else MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier.weight(1f, fill = false)
                         ) {
                             FitSingleLineText(
-                                text = if (isDone) "${lesson.levelLabelTh} • ${lang.pickPrimary("เรียนจบแล้ว", "Done")}" else lesson.levelLabelTh,
+                                text = if (isDone) "$levelText • ${lang.pickPrimary("เรียนจบแล้ว", "Done")}" else levelText,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (isDone) adaptiveColors.onSuccessContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                                 minFontSize = 10.sp,
@@ -603,7 +607,10 @@ private fun MatchingGameTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FitSingleLineText(
-                        text = "จับคู่แล้ว: ${matchedIds.size}/${allPairs.size}",
+                        text = appLanguage.pickPrimary(
+                            "จับคู่แล้ว: ${matchedIds.size}/${allPairs.size}",
+                            "Matched: ${matchedIds.size}/${allPairs.size}"
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
@@ -612,7 +619,10 @@ private fun MatchingGameTab(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     FitSingleLineText(
-                        text = "คะแนนสูงสุด: $bestScore",
+                        text = appLanguage.pickPrimary(
+                            "คะแนนสูงสุด: $bestScore",
+                            "Best Score: $bestScore"
+                        ),
                         style = MaterialTheme.typography.labelLarge,
                         color = midnight.ctaGradientEnd,
                         minFontSize = 10.5.sp
@@ -629,7 +639,7 @@ private fun MatchingGameTab(
 
     val colorChoicesSection: @Composable () -> Unit = {
         Text(
-            text = "1. เลือกชื่อสี",
+            text = appLanguage.pickPrimary("1. เลือกชื่อสี", "1. Choose Color Name"),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -706,7 +716,7 @@ private fun MatchingGameTab(
 
     val formulaChoicesSection: @Composable () -> Unit = {
         Text(
-            text = "2. เลือกสูตรสัญลักษณ์ ColorADD",
+            text = appLanguage.pickPrimary("2. เลือกสูตรสัญลักษณ์ ColorADD", "2. Choose ColorADD Formula"),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -788,7 +798,10 @@ private fun MatchingGameTab(
                 selectedFormulaId = null
                 mistakes = 0
                 shuffledFormulas = allPairs.shuffled()
-                feedbackTh = "เริ่มรอบใหม่แล้ว เลือกสีและสูตร ColorADD ที่คู่กัน"
+                feedbackTh = appLanguage.pickPrimary(
+                    "เริ่มรอบใหม่แล้ว เลือกสีและสูตร ColorADD ที่คู่กัน",
+                    "New round started! Match each color with its ColorADD formula"
+                )
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -798,7 +811,7 @@ private fun MatchingGameTab(
             Icon(Icons.Rounded.Refresh, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             FitSingleLineText(
-                text = "เล่นใหม่อีกครั้ง",
+                text = appLanguage.pickPrimary("เล่นใหม่อีกครั้ง", "Play Again"),
                 style = MaterialTheme.typography.labelLarge,
                 minFontSize = 11.sp
             )
@@ -857,13 +870,19 @@ private fun QuizTab(
     attempts: Int,
     voiceEnabled: Boolean,
     resolveAssetStatus: (ColorAddMapping) -> OfficialSymbolAssetStatus,
+    questionShuffler: (List<QuizQuestion>) -> List<QuizQuestion> = { it.shuffled() },
     onRecordQuizResult: (Int) -> Unit,
     onSpeakText: (String) -> Unit,
     onSpeakBilingual: ((String, String) -> Unit)? = null
 ) {
-    val questions = remember { LearningContentCatalog.quizQuestions }
+    var quizSessionId by remember { mutableIntStateOf(0) }
+    val questions = remember(quizSessionId) {
+        questionShuffler(LearningContentCatalog.quizQuestions).distinctBy { it.id }
+    }
     var currentIndex by remember { mutableIntStateOf(0) }
-    val selectedAnswers = remember { mutableStateListOf<Int?>().apply { repeat(questions.size) { add(null) } } }
+    val selectedAnswers = remember(quizSessionId) {
+        mutableStateListOf<Int?>().apply { repeat(questions.size) { add(null) } }
+    }
     var isFinished by remember { mutableStateOf(false) }
     val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
@@ -1406,9 +1425,9 @@ private fun QuizTab(
         val retakeButton: @Composable () -> Unit = {
             Button(
                 onClick = {
-                    for (i in selectedAnswers.indices) selectedAnswers[i] = null
                     currentIndex = 0
                     isFinished = false
+                    quizSessionId += 1
                 },
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(

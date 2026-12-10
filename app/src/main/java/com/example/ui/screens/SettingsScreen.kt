@@ -88,6 +88,7 @@ fun SettingsScreen(
     onSaveGithubRepo: (String) -> Unit = {},
     onDismissUpdateDialog: () -> Unit = {},
     onOpenColorAlertSettings: () -> Unit,
+    onOpenIshiharaScreening: (() -> Unit)? = null,
     onReopenVisionSetup: () -> Unit = {},
     onTestThaiVoice: () -> Unit,
     onBack: () -> Unit
@@ -279,7 +280,7 @@ fun SettingsScreen(
             ExpandableSectionCard(
                 title = lang.pickPrimary("โปรไฟล์สีและขนาดอักษร", "Vision Profile & Font Size"),
                 subtitle = lang.pickPrimary(preferences.visionProfile.titleTh, preferences.visionProfile.titleEn),
-                summaryBadge = preferences.visionProfile.titleEn,
+                summaryBadge = preferences.visionProfile.shortBadge(lang),
                 icon = Icons.Rounded.Visibility,
                 initiallyExpanded = false,
                 headerTestTag = "settings_section_display"
@@ -317,6 +318,28 @@ fun SettingsScreen(
                         minFontSize = 10.sp,
                         modifier = Modifier.weight(1f, fill = false)
                     )
+                }
+                if (onOpenIshiharaScreening != null) {
+                    OutlinedButton(
+                        onClick = onOpenIshiharaScreening,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_open_ishihara_screening")
+                    ) {
+                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        FitSingleLineText(
+                            text = lang.pickPrimary(
+                                "ทำแบบทดสอบคัดกรองตาบอดสี (Ishihara)",
+                                "Take Color Vision Screening (Ishihara)"
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            minFontSize = 10.sp,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
@@ -377,8 +400,8 @@ fun SettingsScreen(
                 }
                 Text(
                     text = lang.pick(
-                        "ตัวอย่าง: ColorMate AI ช่วยให้อ่านสีได้ชัดเจน",
-                        "Preview: ColorMate AI makes color reading effortless"
+                        "ตัวอย่าง: ColorSense AI ช่วยให้อ่านสีได้ชัดเจน",
+                        "Preview: ColorSense AI makes color reading effortless"
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -511,7 +534,7 @@ fun SettingsScreen(
             val privacyAboutSection: @Composable () -> Unit = {
                 // 5. Privacy & About
             ExpandableSectionCard(
-                title = lang.pickPrimary("ความเป็นส่วนตัวและเกี่ยวกับแอป", "Privacy & About ColorMate AI"),
+                title = lang.pickPrimary("ความเป็นส่วนตัวและเกี่ยวกับแอป", "Privacy & About ColorSense AI"),
                 subtitle = lang.pick("นโยบายข้อมูลภาพถ่ายและข้อมูลแอป", "Photo privacy & app info"),
                 icon = Icons.Rounded.Security,
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -533,14 +556,14 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(
-                        lang.pickPrimary("เกี่ยวกับ ColorMate AI", "About ColorMate AI"),
+                        lang.pickPrimary("เกี่ยวกับ ColorSense AI", "About ColorSense AI"),
                         style = MaterialTheme.typography.titleSmall
                     )
                 }
                 Text(
                     text = lang.pick(
-                        "ColorMate AI — \"Every Color Has a Meaning\"\nผู้ช่วยสำหรับผู้มีภาวะตาบอดสี รองรับการตรวจจับสี เช็กความสุกผลไม้ สัญลักษณ์ ColorADD® และเสียงอ่านไทย/อังกฤษ",
-                        "ColorMate AI — \"Every Color Has a Meaning\"\nColor vision accessibility assistant with pixel & AI color recognition, fruit ripeness check, ColorADD® symbols, and Thai/English voice."
+                        "ColorSense AI — \"Every Color Has a Meaning\"\nผู้ช่วยสำหรับผู้มีภาวะตาบอดสี รองรับการตรวจจับสี เช็กความสุกผลไม้ สัญลักษณ์ ColorADD® และเสียงอ่านไทย/อังกฤษ",
+                        "ColorSense AI — \"Every Color Has a Meaning\"\nColor vision accessibility assistant with pixel & AI color recognition, fruit ripeness check, ColorADD® symbols, and Thai/English voice."
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

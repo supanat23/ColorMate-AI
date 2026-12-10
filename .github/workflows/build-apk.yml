@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-apk:
-    name: Build ColorMate AI Debug APK
+    name: Build ColorSense AI Debug APK
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -52,13 +52,13 @@ jobs:
       - name: Package APK with clear filename
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/ColorMate-AI-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ColorSense-AI-debug.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ColorMate-AI-debug-apk
-          path: dist/ColorMate-AI-debug.apk
+          name: ColorSense-AI-debug-apk
+          path: dist/ColorSense-AI-debug.apk
           retention-days: 30
 
       - name: Publish Latest APK to Releases (for GitHub Mobile App)
@@ -69,7 +69,7 @@ jobs:
         run: |
           gh release delete latest --yes || true
           git push origin :refs/tags/latest || true
-          gh release create latest dist/ColorMate-AI-debug.apk \
+          gh release create latest dist/ColorSense-AI-debug.apk \
             --target "${{ github.sha }}" \
-            --title "ColorMate AI Latest APK" \
+            --title "ColorSense AI Latest APK" \
             --notes "Automatic APK build from commit ${{ github.sha }}"

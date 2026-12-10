@@ -28,6 +28,8 @@ import com.example.color.ColorBlindnessSimulator
 import com.example.color.ColorComparator
 import com.example.color.ColorHighlighterEngine
 import com.example.color.FruitRipenessAnalyzer
+import com.example.color.IshiharaRemoteRepository
+import com.example.color.IshiharaScreeningEngine
 import com.example.color.OfficialSymbolAssetStatus
 import com.example.color.PixelColorAnalyzer
 import com.example.data.UserPreferences
@@ -52,6 +54,8 @@ import com.example.ui.screens.ColorAlertScreen
 import com.example.ui.screens.ColorLearningScreen
 import com.example.ui.screens.ColorResultScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.IshiharaScreeningScreen
+import com.example.ui.screens.LanguageSetupScreen
 import com.example.ui.screens.ScanColorScreen
 import com.example.ui.screens.ScanHistoryScreen
 import com.example.ui.screens.SettingsScreen
@@ -75,6 +79,7 @@ import com.example.viewmodel.UpdateCheckUiState
 import com.example.viewmodel.VolumeCameraAction
 import com.example.voice.ThaiVoiceAssistant
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -100,9 +105,9 @@ class ExampleRobolectricTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun `app name matches ColorMate AI`() {
+    fun `app name matches ColorSense AI`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("ColorMate AI", context.getString(R.string.app_name))
+        assertEquals("ColorSense AI", context.getString(R.string.app_name))
     }
 
     @Test
@@ -155,13 +160,18 @@ class ExampleRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("ColorMate AI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("ColorSense AI").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_adaptive_hero_banner").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_scan_cta").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("menu_scan_color").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("menu_color_learning").assertIsDisplayed()
         composeTestRule.onNodeWithTag("menu_color_alert").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("menu_settings").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_vision_profile_header").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_privacy_header").assertIsDisplayed()
+
+        // Redundant middle shortcuts (duplicated by top scan CTA & bottom bar) are intentionally removed
+        composeTestRule.onNodeWithTag("menu_scan_color").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("menu_color_learning").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("menu_settings").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("menu_scan_history").assertDoesNotExist()
 
         // Vision profile selector is collapsed under a clean topic header until tapped
         composeTestRule.onNodeWithTag("home_vision_profile_header").performScrollTo().performClick()
@@ -263,6 +273,7 @@ class ExampleRobolectricTest {
                     onRecordMatchingScore = {},
                     onRecordQuizResult = {},
                     onSpeakText = { spokenMessages.add(it) },
+                    quizQuestionShuffler = { it },
                     onBack = {}
                 )
             }
@@ -596,7 +607,7 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
 
         assertFalse("Welcome screen must not auto-navigate before button tap", navigated)
-        composeTestRule.onNodeWithText("ColorMate AI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("ColorSense AI").assertIsDisplayed()
         composeTestRule.onNodeWithTag("splash_continue_button").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("splash_continue_button").performClick()
@@ -887,7 +898,7 @@ class ExampleRobolectricTest {
             }
         }
         composeTestRule.waitForIdle()
-        listOf("ถ่ายภาพ / ตรวจจับสี", "ตรวจจับสี", "เรียนรู้สี", "แจ้งเตือนสีสับสน", "ตั้งค่าแอป").forEach { label ->
+        listOf("ถ่ายภาพ / ตรวจจับสี", "แจ้งเตือนสีสับสน", "โปรไฟล์การมองเห็นสี", "ความเป็นส่วนตัวและความปลอดภัย").forEach { label ->
             val node = composeTestRule.onNodeWithText(label, useUnmergedTree = true)
                 .performScrollTo()
                 .assertIsDisplayed()
@@ -1412,7 +1423,7 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("nav_rail_scan").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_rail_history").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_scan_cta").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("menu_scan_history").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("menu_color_alert").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_rail_history").performClick()
         assertEquals(AppRoutes.HISTORY, navigatedRoute)
@@ -2178,5 +2189,385 @@ class ExampleRobolectricTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("fruit_ripeness_card").assertDoesNotExist()
+    }
+
+    @Test
+    fun `home screen and splash screen remove language selector leaving settings as sole switcher`() {
+        composeTestRule.setContent {
+            ColorMateTheme {
+                HomeScreen(
+                    preferences = UserPreferences(appLanguage = AppLanguage.THAI),
+                    onSelectVisionProfile = {},
+                    onToggleVoice = {},
+                    onOpenScan = {},
+                    onOpenColorAlert = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("home_scan_cta").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("lang_option_th").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("lang_option_en").assertDoesNotExist()
+    }
+
+    @Test
+    fun `app language systemDefault maps Thai device locale to THAI and other locales to ENGLISH`() {
+        assertEquals(AppLanguage.THAI, AppLanguage.systemDefault(Locale("th", "TH")))
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.systemDefault(Locale("en", "US")))
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.systemDefault(Locale("ja", "JP")))
+    }
+
+    @Test
+    fun `first launch language setup screen pre-selects system default and confirms chosen language`() {
+        var confirmed: AppLanguage? = null
+
+        composeTestRule.setContent {
+            ColorMateTheme {
+                LanguageSetupScreen(
+                    initialLanguage = AppLanguage.ENGLISH,
+                    systemDefaultLanguage = AppLanguage.ENGLISH,
+                    onConfirmLanguage = { confirmed = it }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("language_setup_option_th").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("language_setup_option_en").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Phone Default", substring = true).assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("language_setup_option_th").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("language_setup_continue_button").performClick()
+
+        assertEquals(AppLanguage.THAI, confirmed)
+    }
+
+    @Test
+    fun `learning screen shows sequential numbered levels and randomized quiz visits every unique question without duplicates`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = ColorAddAssetRepository(context)
+        val seenPrompts = mutableListOf<String>()
+
+        composeTestRule.setContent {
+            ColorMateTheme {
+                ColorLearningScreen(
+                    preferences = UserPreferences(appLanguage = AppLanguage.THAI, voiceEnabled = false),
+                    resolveAssetStatus = { mapping -> repo.loadSymbolAsset(mapping) },
+                    onToggleLessonCompleted = {},
+                    onRecordMatchingScore = {},
+                    onRecordQuizResult = {},
+                    onSpeakText = {},
+                    onBack = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val lessons = com.example.data.LearningContentCatalog.lessons
+        assertEquals(listOf("ระดับ 1", "ระดับ 2", "ระดับ 3", "ระดับ 4"), lessons.map { it.levelLabelTh })
+        assertEquals(listOf("Level 1", "Level 2", "Level 3", "Level 4"), lessons.map { it.levelLabel(AppLanguage.ENGLISH) })
+        composeTestRule.onNodeWithText("ระดับ 1", substring = true).assertIsDisplayed()
+
+        // Switch to Quiz tab (uses default shuffled order) and complete all 8 questions
+        composeTestRule.onNodeWithTag("learning_tab_2").performClick()
+        composeTestRule.waitForIdle()
+
+        val allQuestions = com.example.data.LearningContentCatalog.quizQuestions
+        repeat(allQuestions.size) { step ->
+            val matchedPrompt = allQuestions.firstOrNull { q ->
+                runCatching {
+                    composeTestRule.onNodeWithText(q.questionTh).assertExists()
+                }.isSuccess
+            }?.questionTh
+            assertTrue("Expected a known unique question at step $step", matchedPrompt != null)
+            seenPrompts.add(matchedPrompt!!)
+
+            composeTestRule.onNodeWithTag("quiz_option_0").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("quiz_next_submit_button").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+        }
+
+        // All questions shown in a single quiz run must be strictly unique (no duplicates)
+        assertEquals(allQuestions.size, seenPrompts.size)
+        assertEquals(allQuestions.size, seenPrompts.toSet().size)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `resetToLiveCamera cancels pending analysis and prevents stale result navigation`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+        try {
+            val slowService = object : com.example.ai.ColorAnalysisService {
+                override suspend fun analyzeColor(
+                    bitmap: Bitmap,
+                    normalizedX: Float,
+                    normalizedY: Float,
+                    pixelSample: PixelSampleResult,
+                    visionProfile: ColorVisionProfile,
+                    confusionAlertEnabled: Boolean
+                ): ColorAnalysisResult {
+                    kotlinx.coroutines.delay(500L)
+                    return PixelColorAnalyzer.buildLocalColorAnalysisResult(
+                        pixelSample = pixelSample,
+                        visionProfile = visionProfile,
+                        confusionAlertEnabled = confusionAlertEnabled
+                    )
+                }
+            }
+            val viewModel = ColorMateViewModel(
+                appContext = context,
+                colorAnalysisService = slowService,
+                preferencesRepository = UserPreferencesRepository(context),
+                voiceAssistant = object : ThaiVoiceAssistant(context) {
+                    override fun speak(text: String, speechRate: Float, language: AppLanguage) {}
+                    override fun speakBilingual(thaiText: String, englishText: String, speechRate: Float, language: AppLanguage) {}
+                    override fun stop() {}
+                    override fun shutdown() {}
+                },
+                assetRepository = ColorAddAssetRepository(context),
+                isNetworkAvailable = { true }
+            )
+            val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.rgb(220, 40, 40))
+            }
+            viewModel.onBitmapCaptured(bmp, 0.5f, 0.5f)
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (viewModel.scanState.value !is ScanUiState.PreviewCaptured && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10)
+            }
+            assertTrue(viewModel.scanState.value is ScanUiState.PreviewCaptured)
+
+            viewModel.toggleWhiteCardPickMode()
+            assertTrue(viewModel.isPickingWhiteCard.value)
+
+            var navigatedToResult = false
+            viewModel.analyzeCurrentSelection { navigatedToResult = true }
+            assertTrue(viewModel.scanState.value is ScanUiState.Analyzing)
+
+            // User cancels/returns to live camera before slow analysis completes
+            viewModel.resetToLiveCamera()
+            assertTrue(viewModel.scanState.value is ScanUiState.LiveCamera)
+            assertFalse(viewModel.isPickingWhiteCard.value)
+
+            Thread.sleep(650L)
+            assertFalse("Cancelled analysis must not trigger result navigation", navigatedToResult)
+            assertTrue(viewModel.scanState.value is ScanUiState.LiveCamera)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `ishihara remote repository parses wikimedia commons api urls and randomizes options per plate`() {
+        val sampleJson = """
+            {
+              "query": {
+                "normalized": [
+                  { "from": "File:Ishihara_1.PNG", "to": "File:Ishihara 1.PNG" },
+                  { "from": "File:Ishihara_9.png", "to": "File:Ishihara 9.png" },
+                  { "from": "File:Ishihara_11.PNG", "to": "File:Ishihara 11.PNG" },
+                  { "from": "File:Ishihara_23.PNG", "to": "File:Ishihara 23.PNG" }
+                ],
+                "pages": {
+                  "101": {
+                    "title": "File:Ishihara 1.PNG",
+                    "imageinfo": [ { "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/720px-Ishihara_1.PNG", "url": "https://upload.wikimedia.org/wikipedia/commons/1/12/Ishihara_1.PNG" } ]
+                  },
+                  "102": {
+                    "title": "File:Ishihara 9.png",
+                    "imageinfo": [ { "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/720px-Ishihara_9.png", "url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Ishihara_9.png" } ]
+                  },
+                  "103": {
+                    "title": "File:Ishihara 11.PNG",
+                    "imageinfo": [ { "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/720px-Ishihara_11.PNG" } ]
+                  },
+                  "104": {
+                    "title": "File:47-rg12.jpg",
+                    "imageinfo": [ { "url": "https://upload.wikimedia.org/wikipedia/commons/4/47/47-rg12.jpg" } ]
+                  },
+                  "105": {
+                    "title": "File:Ishihara 23.PNG",
+                    "imageinfo": [ { "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/720px-Ishihara_23.PNG" } ]
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val resolved = IshiharaRemoteRepository.parseWikimediaImageUrlsJson(sampleJson)
+        assertEquals(5, resolved.size)
+        assertEquals(
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/720px-Ishihara_1.PNG",
+            resolved["plate_1_control"]
+        )
+        assertEquals(
+            "https://upload.wikimedia.org/wikipedia/commons/4/47/47-rg12.jpg",
+            resolved["plate_4_rg_47"]
+        )
+
+        val reversedOptions = IshiharaScreeningEngine.buildRandomizedOptionsMap(
+            shuffler = { it.reversed() }
+        )
+        IshiharaScreeningEngine.plates.forEach { plate ->
+            val shuffled = reversedOptions.getValue(plate.id)
+            assertEquals(plate.options.size, shuffled.size)
+            assertEquals(plate.options.map { it.id }.toSet(), shuffled.map { it.id }.toSet())
+            assertEquals(plate.options.reversed().map { it.id }, shuffled.map { it.id })
+        }
+    }
+
+    @Test
+    fun `ishihara screening engine classifies normal, protan, deutan, and achromatopsia accurately`() {
+        val normal = IshiharaScreeningEngine.evaluateResponses(
+            mapOf(
+                "plate_1_control" to "12",
+                "plate_2_rg_74" to "74",
+                "plate_3_rg_6" to "6",
+                "plate_4_rg_47" to "47",
+                "plate_5_diff_42" to "42"
+            )
+        )
+        assertEquals(ColorVisionProfile.NONE, normal.recommendedProfile)
+        assertTrue(normal.controlPassed)
+        assertEquals(4, normal.redGreenCorrectCount)
+        assertEquals("42", normal.differentialAnswerId)
+
+        val protan = IshiharaScreeningEngine.evaluateResponses(
+            mapOf(
+                "plate_1_control" to "12",
+                "plate_2_rg_74" to "21",
+                "plate_3_rg_6" to IshiharaScreeningEngine.OPTION_UNSEEN_ID,
+                "plate_4_rg_47" to "17",
+                "plate_5_diff_42" to "2"
+            )
+        )
+        assertEquals(ColorVisionProfile.PROTAN, protan.recommendedProfile)
+        assertTrue(protan.protanSignals > protan.deutanSignals)
+
+        val deutan = IshiharaScreeningEngine.evaluateResponses(
+            mapOf(
+                "plate_1_control" to "12",
+                "plate_2_rg_74" to "21",
+                "plate_3_rg_6" to IshiharaScreeningEngine.OPTION_UNSEEN_ID,
+                "plate_4_rg_47" to "17",
+                "plate_5_diff_42" to "4"
+            )
+        )
+        assertEquals(ColorVisionProfile.DEUTAN, deutan.recommendedProfile)
+        assertTrue(deutan.deutanSignals > deutan.protanSignals)
+
+        val achromatopsia = IshiharaScreeningEngine.evaluateResponses(
+            mapOf(
+                "plate_1_control" to "12",
+                "plate_2_rg_74" to IshiharaScreeningEngine.OPTION_UNSEEN_ID,
+                "plate_3_rg_6" to IshiharaScreeningEngine.OPTION_UNSEEN_ID,
+                "plate_4_rg_47" to IshiharaScreeningEngine.OPTION_UNSEEN_ID,
+                "plate_5_diff_42" to IshiharaScreeningEngine.OPTION_UNSEEN_ID
+            )
+        )
+        assertEquals(ColorVisionProfile.ACHROMATOPSIA, achromatopsia.recommendedProfile)
+    }
+
+    @Test
+    fun `ishihara screening screen shuffles options, offers intro skip, and applies detected protan profile after 5 plates`() {
+        var skippedWithProfile: ColorVisionProfile? = ColorVisionProfile.ACHROMATOPSIA
+        var skippedCalled = false
+        var appliedProfile: ColorVisionProfile? = null
+        var shufflerInvocationCount = 0
+
+        composeTestRule.setContent {
+            ColorMateTheme {
+                IshiharaScreeningScreen(
+                    appLanguage = AppLanguage.ENGLISH,
+                    startDirectly = false,
+                    isStandalone = false,
+                    optionsShuffler = { options ->
+                        shufflerInvocationCount += 1
+                        options.reversed()
+                    },
+                    fetchRemotePlateUrls = { Result.success(emptyMap()) },
+                    onApplyDetectedProfile = { appliedProfile = it },
+                    onSkipOrAdjustManually = {
+                        skippedCalled = true
+                        skippedWithProfile = it
+                    }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Intro shows both start and skip actions; tapping skip invokes onSkipOrAdjustManually(null)
+        composeTestRule.onNodeWithTag("screening_intro_preview_plate").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("screening_start_test_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("screening_skip_to_setup_button").assertIsDisplayed().performClick()
+        assertTrue(skippedCalled)
+        assertEquals(null, skippedWithProfile)
+
+        // Start full 5-plate screening test (re-shuffles choices) and answer Protan pattern: 12, 21, unseen, 17, 2
+        val countBeforeStart = shufflerInvocationCount
+        composeTestRule.onNodeWithTag("screening_start_test_button").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(shufflerInvocationCount > countBeforeStart)
+
+        listOf("12", "21", IshiharaScreeningEngine.OPTION_UNSEEN_ID, "17", "2").forEach { optionId ->
+            composeTestRule.onNodeWithTag("ishihara_plate_canvas").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("screening_option_$optionId").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+        }
+
+        // Result card renders Protanopia and Apply saves Protan profile
+        composeTestRule.onNodeWithTag("screening_result_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Protanopia (Red-Weak)").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("screening_apply_profile_button").performClick()
+        assertEquals(ColorVisionProfile.PROTAN, appliedProfile)
+    }
+
+    @Test
+    fun `vision setup and settings expose ishihara screening launcher when provided`() {
+        var launchedFromSetup = false
+        var launchedFromSettings = false
+        val showSettings = androidx.compose.runtime.mutableStateOf(false)
+
+        composeTestRule.setContent {
+            ColorMateTheme {
+                if (!showSettings.value) {
+                    VisionSetupScreen(
+                        appLanguage = AppLanguage.ENGLISH,
+                        onStartScreening = { launchedFromSetup = true },
+                        onComplete = { _, _ -> }
+                    )
+                } else {
+                    SettingsScreen(
+                        preferences = UserPreferences(appLanguage = AppLanguage.ENGLISH),
+                        installedOfficialSymbolsCount = 0,
+                        ttsStatusNote = null,
+                        onSetVoiceEnabled = {},
+                        onSetAutoSpeakResult = {},
+                        onSetSpeechRate = {},
+                        onSetFontScale = {},
+                        onSetConfusionAlertEnabled = {},
+                        onOpenColorAlertSettings = {},
+                        onOpenIshiharaScreening = { launchedFromSettings = true },
+                        onTestThaiVoice = {},
+                        onBack = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("onboarding_start_screening_button").performScrollTo().performClick()
+        assertTrue(launchedFromSetup)
+
+        composeTestRule.runOnIdle { showSettings.value = true }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("settings_section_display").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("settings_open_ishihara_screening").performScrollTo().performClick()
+        assertTrue(launchedFromSettings)
     }
 }

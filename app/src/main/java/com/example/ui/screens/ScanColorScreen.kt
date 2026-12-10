@@ -62,6 +62,8 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Eco
@@ -72,6 +74,7 @@ import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PauseCircle
@@ -140,13 +143,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.color.ColorAddCatalog
 import com.example.color.ColorBlindnessSimulator
+import com.example.color.ColorCalibrationEngine
 import com.example.color.ColorComparator
 import com.example.color.ColorHighlighterEngine
 import com.example.color.DaltonizationEngine
 import com.example.color.FruitRipenessAnalyzer
 import com.example.color.PixelColorAnalyzer
+import com.example.color.rememberAmbientLightReading
 import com.example.haptic.AndroidHapticFeedbackPlayer
 import com.example.haptic.ScanHapticPattern
+import com.example.model.AmbientLightReading
+import com.example.model.AmbientLightStatus
 import com.example.model.AppLanguage
 import com.example.model.CameraVisionMode
 import com.example.model.ColorFamily
@@ -154,6 +161,8 @@ import com.example.model.ColorVisionProfile
 import com.example.model.FruitType
 import com.example.model.LightingCondition
 import com.example.model.PixelSampleResult
+import com.example.model.WhiteBalanceMode
+import com.example.model.WhiteCalibrationProfile
 import com.example.ui.components.ColorAddGraphicSymbol
 import com.example.ui.components.ColorSwatchBadge
 import com.example.ui.components.ExpandableSectionCard
@@ -206,10 +215,19 @@ fun ScanColorScreen(
     onTapSamplePoint: (Float, Float) -> Unit,
     onAnalyzeClicked: () -> Unit,
     onResetToCamera: () -> Unit,
+    whiteBalanceMode: WhiteBalanceMode = WhiteBalanceMode.AUTO_GRAY_WORLD,
+    whiteCardProfile: WhiteCalibrationProfile? = null,
+    isPickingWhiteCard: Boolean = false,
+    onToggleAutoWhiteBalance: () -> Unit = {},
+    onToggleWhiteCardPickMode: () -> Unit = {},
+    onCalibrateWhiteCardRgb: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    onClearWhiteCardCalibration: () -> Unit = {},
+    onAmbientLuxChanged: (Float?) -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val ambientLight = rememberAmbientLightReading(onLuxUpdated = onAmbientLuxChanged)
     val fallbackHapticPlayer = remember(context) { AndroidHapticFeedbackPlayer(context) }
     val triggerHaptic: (ScanHapticPattern) -> Unit = { pattern ->
         if (onPlayHaptic != null) {
@@ -311,6 +329,12 @@ fun ScanColorScreen(
                         highlightTargetColor = highlightTargetColor,
                         appLanguage = appLanguage,
                         selectedFruit = selectedFruit,
+                        ambientLight = ambientLight,
+                        whiteBalanceMode = whiteBalanceMode,
+                        whiteCardProfile = whiteCardProfile,
+                        onToggleAutoWhiteBalance = onToggleAutoWhiteBalance,
+                        onCalibrateWhiteCardRgb = onCalibrateWhiteCardRgb,
+                        onClearWhiteCardCalibration = onClearWhiteCardCalibration,
                         volumeCameraEvents = volumeCameraEvents,
                         onSetCameraVisionMode = onSetCameraVisionMode,
                         onSetSeverityLevel = onSetSeverityLevel,
@@ -339,6 +363,13 @@ fun ScanColorScreen(
                         appLanguage = appLanguage,
                         selectedFruit = selectedFruit,
                         dualCompareState = dualCompareState,
+                        ambientLight = ambientLight,
+                        whiteBalanceMode = whiteBalanceMode,
+                        whiteCardProfile = whiteCardProfile,
+                        isPickingWhiteCard = isPickingWhiteCard,
+                        onToggleAutoWhiteBalance = onToggleAutoWhiteBalance,
+                        onToggleWhiteCardPickMode = onToggleWhiteCardPickMode,
+                        onClearWhiteCardCalibration = onClearWhiteCardCalibration,
                         onSelectFruit = onSelectFruit,
                         onToggleCompareMode = onToggleCompareMode,
                         onSelectComparePoint = onSelectComparePoint,
@@ -370,6 +401,13 @@ fun ScanColorScreen(
                         appLanguage = appLanguage,
                         selectedFruit = selectedFruit,
                         dualCompareState = dualCompareState,
+                        ambientLight = ambientLight,
+                        whiteBalanceMode = whiteBalanceMode,
+                        whiteCardProfile = whiteCardProfile,
+                        isPickingWhiteCard = false,
+                        onToggleAutoWhiteBalance = {},
+                        onToggleWhiteCardPickMode = {},
+                        onClearWhiteCardCalibration = {},
                         onSelectFruit = {},
                         onToggleCompareMode = {},
                         onSelectComparePoint = {},
@@ -402,6 +440,13 @@ fun ScanColorScreen(
                             appLanguage = appLanguage,
                             selectedFruit = selectedFruit,
                             dualCompareState = dualCompareState,
+                            ambientLight = ambientLight,
+                            whiteBalanceMode = whiteBalanceMode,
+                            whiteCardProfile = whiteCardProfile,
+                            isPickingWhiteCard = isPickingWhiteCard,
+                            onToggleAutoWhiteBalance = onToggleAutoWhiteBalance,
+                            onToggleWhiteCardPickMode = onToggleWhiteCardPickMode,
+                            onClearWhiteCardCalibration = onClearWhiteCardCalibration,
                             onSelectFruit = onSelectFruit,
                             onToggleCompareMode = onToggleCompareMode,
                             onSelectComparePoint = onSelectComparePoint,
@@ -443,6 +488,12 @@ private fun LiveCameraSection(
     highlightTargetColor: ColorFamily,
     appLanguage: AppLanguage,
     selectedFruit: FruitType?,
+    ambientLight: AmbientLightReading,
+    whiteBalanceMode: WhiteBalanceMode,
+    whiteCardProfile: WhiteCalibrationProfile?,
+    onToggleAutoWhiteBalance: () -> Unit,
+    onCalibrateWhiteCardRgb: (Int, Int, Int) -> Unit,
+    onClearWhiteCardCalibration: () -> Unit,
     volumeCameraEvents: Flow<VolumeCameraAction>,
     onSetCameraVisionMode: (CameraVisionMode) -> Unit,
     onSetSeverityLevel: (Float) -> Unit,
@@ -486,6 +537,9 @@ private fun LiveCameraSection(
     val latestHighlightColor by rememberUpdatedState(highlightTargetColor)
     val latestIsFrozen by rememberUpdatedState(isFrozen)
     val latestUseFront by rememberUpdatedState(useFrontCamera)
+    val latestWbMode by rememberUpdatedState(whiteBalanceMode)
+    val latestWhiteCard by rememberUpdatedState(whiteCardProfile)
+    val latestAmbientLux by rememberUpdatedState(ambientLight.lux)
 
     val captureExecutor = remember { Executors.newSingleThreadExecutor() }
     DisposableEffect(Unit) {
@@ -526,6 +580,24 @@ private fun LiveCameraSection(
     LaunchedEffect(cameraVisionMode) {
         if (cameraVisionMode == CameraVisionMode.ORIGINAL) {
             liveFilteredFrame = null
+        }
+    }
+
+    LaunchedEffect(isFrozen, frozenRawBitmap, whiteBalanceMode, whiteCardProfile, ambientLight.lux) {
+        val frozenBmp = frozenRawBitmap
+        if (isFrozen && frozenBmp != null) {
+            val gains = ColorCalibrationEngine.resolveEffectiveGains(
+                mode = whiteBalanceMode,
+                whiteCard = whiteCardProfile,
+                bitmap = frozenBmp
+            )
+            frozenSample = PixelColorAnalyzer.analyzeCenterPatchQuick(
+                bitmap = frozenBmp,
+                normalizedX = frozenNormX,
+                normalizedY = frozenNormY,
+                gains = gains,
+                ambientLux = ambientLight.lux
+            )
         }
     }
 
@@ -571,7 +643,18 @@ private fun LiveCameraSection(
                     if (viewfinderSize.width > 0 && viewfinderSize.height > 0) {
                         val nx = (offset.x / viewfinderSize.width.toFloat()).coerceIn(0.01f, 0.99f)
                         val ny = (offset.y / viewfinderSize.height.toFloat()).coerceIn(0.01f, 0.99f)
-                        val nextSample = PixelColorAnalyzer.analyzeCenterPatchQuick(bmp, nx, ny)
+                        val gains = ColorCalibrationEngine.resolveEffectiveGains(
+                            mode = latestWbMode,
+                            whiteCard = latestWhiteCard,
+                            bitmap = bmp
+                        )
+                        val nextSample = PixelColorAnalyzer.analyzeCenterPatchQuick(
+                            bitmap = bmp,
+                            normalizedX = nx,
+                            normalizedY = ny,
+                            gains = gains,
+                            ambientLux = latestAmbientLux
+                        )
                         frozenNormX = nx
                         frozenNormY = ny
                         frozenSample = nextSample
@@ -686,7 +769,18 @@ private fun LiveCameraSection(
                                             image = imageProxy,
                                             mirrorHorizontally = latestUseFront
                                         )
-                                        val sample = PixelColorAnalyzer.analyzeCenterPatchQuick(oriented, 0.5f, 0.5f)
+                                        val liveGains = ColorCalibrationEngine.resolveEffectiveGains(
+                                            mode = latestWbMode,
+                                            whiteCard = latestWhiteCard,
+                                            bitmap = oriented
+                                        )
+                                        val sample = PixelColorAnalyzer.analyzeCenterPatchQuick(
+                                            bitmap = oriented,
+                                            normalizedX = 0.5f,
+                                            normalizedY = 0.5f,
+                                            gains = liveGains,
+                                            ambientLux = latestAmbientLux
+                                        )
                                         val mode = latestMode
                                         val transformed = if (mode != CameraVisionMode.ORIGINAL) {
                                             val previewInput = scaleDownForAnalysis(oriented, 640)
@@ -938,7 +1032,7 @@ private fun LiveCameraSection(
                         val activeMapping = remember(activeSample.estimatedFamily, activeSample.estimatedShade) {
                             ColorAddCatalog.resolve(activeSample.estimatedFamily, activeSample.estimatedShade)
                         }
-                        val liveFruitAssessment = remember(currentSelectedFruit, activeSample.estimatedFamily, activeSample.estimatedShade) {
+                        val liveFruitAssessment = remember(currentSelectedFruit, activeSample) {
                             currentSelectedFruit?.let { FruitRipenessAnalyzer.evaluate(it, activeSample, isManualSelection = true) }
                         }
                         Surface(
@@ -984,7 +1078,7 @@ private fun LiveCameraSection(
                                         )
                                     }
                                     FitSingleLineText(
-                                        text = "${activeSample.estimatedNameEn} • ${activeSample.hexCode} • ColorADD: ${activeMapping.formulaExpression}",
+                                        text = "${activeSample.estimatedNameEn} • ${activeSample.hexCode} • L*${activeSample.labL.roundToInt()}",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontFamily = MonoFontFamily,
                                         color = Color.White.copy(alpha = 0.85f),
@@ -1081,10 +1175,21 @@ private fun LiveCameraSection(
         } else {
             val raw = latestRawFrame
             if (raw != null) {
+                val gains = ColorCalibrationEngine.resolveEffectiveGains(
+                    mode = latestWbMode,
+                    whiteCard = latestWhiteCard,
+                    bitmap = raw
+                )
                 frozenRawBitmap = raw
                 frozenNormX = 0.5f
                 frozenNormY = 0.5f
-                frozenSample = PixelColorAnalyzer.analyzeCenterPatchQuick(raw, 0.5f, 0.5f)
+                frozenSample = PixelColorAnalyzer.analyzeCenterPatchQuick(
+                    bitmap = raw,
+                    normalizedX = 0.5f,
+                    normalizedY = 0.5f,
+                    gains = gains,
+                    ambientLux = latestAmbientLux
+                )
                 isFrozen = true
                 onPlayHaptic(ScanHapticPattern.FREEZE_LOCKED)
             } else {
@@ -1102,7 +1207,18 @@ private fun LiveCameraSection(
                                         mirrorHorizontally = useFrontCamera
                                     )
                                     val scaled = scaleDownForAnalysis(oriented, 1280)
-                                    val sample = PixelColorAnalyzer.analyzeCenterPatchQuick(scaled, 0.5f, 0.5f)
+                                    val gains = ColorCalibrationEngine.resolveEffectiveGains(
+                                        mode = latestWbMode,
+                                        whiteCard = latestWhiteCard,
+                                        bitmap = scaled
+                                    )
+                                    val sample = PixelColorAnalyzer.analyzeCenterPatchQuick(
+                                        bitmap = scaled,
+                                        normalizedX = 0.5f,
+                                        normalizedY = 0.5f,
+                                        gains = gains,
+                                        ambientLux = latestAmbientLux
+                                    )
                                     mainExecutor.execute {
                                         frozenRawBitmap = scaled
                                         frozenNormX = 0.5f
@@ -1241,8 +1357,34 @@ private fun LiveCameraSection(
     }
 
     val flashlightFreezeRow: @Composable () -> Unit = {
-        // Camera Stabilization & Hardware Key Controls
+        // Optical Calibration & Camera Stabilization Controls
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OpticalCalibrationStrip(
+                whiteBalanceMode = whiteBalanceMode,
+                whiteCardProfile = whiteCardProfile,
+                isPickingWhiteCard = false,
+                ambientLight = ambientLight,
+                appLanguage = appLanguage,
+                canSampleLiveWhite = (if (isFrozen) frozenSample else liveCenterSample) != null,
+                onToggleAutoWb = {
+                    onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                    onToggleAutoWhiteBalance()
+                },
+                onWhiteCardClick = {
+                    onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                    if (whiteCardProfile != null) {
+                        onClearWhiteCardCalibration()
+                    } else {
+                        val sample = if (isFrozen) frozenSample else liveCenterSample
+                        if (sample != null) {
+                            onCalibrateWhiteCardRgb(sample.rawR, sample.rawG, sample.rawB)
+                        }
+                    }
+                },
+                wbTestTag = "scan_wb_toggle",
+                whiteCardTestTag = "scan_white_card_button"
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1536,6 +1678,13 @@ private fun PreviewTargetSection(
     appLanguage: AppLanguage,
     selectedFruit: FruitType?,
     dualCompareState: DualCompareState,
+    ambientLight: AmbientLightReading,
+    whiteBalanceMode: WhiteBalanceMode,
+    whiteCardProfile: WhiteCalibrationProfile?,
+    isPickingWhiteCard: Boolean,
+    onToggleAutoWhiteBalance: () -> Unit,
+    onToggleWhiteCardPickMode: () -> Unit,
+    onClearWhiteCardCalibration: () -> Unit,
     onSelectFruit: (FruitType?) -> Unit,
     onToggleCompareMode: () -> Unit,
     onSelectComparePoint: (Boolean) -> Unit,
@@ -1576,7 +1725,7 @@ private fun PreviewTargetSection(
         }
     }
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
-    val previewFruitAssessment = remember(selectedFruit, pixelSample.estimatedFamily, pixelSample.estimatedShade) {
+    val previewFruitAssessment = remember(selectedFruit, pixelSample) {
         selectedFruit?.let { FruitRipenessAnalyzer.evaluate(it, pixelSample, isManualSelection = true) }
     }
 
@@ -1618,7 +1767,7 @@ private fun PreviewTargetSection(
                     normY = normY,
                     sampledRgbInt = pixelSample.rgbInt,
                     enabled = !isAnalyzing,
-                    isLocked = isTargetLocked,
+                    isLocked = isTargetLocked && !isPickingWhiteCard,
                     colorFilter = activeColorFilter,
                     contentDescription = appLanguage.pickPrimary(
                         "ภาพสำหรับแตะหรือลากเลือกตำแหน่งเป้าตรวจสี",
@@ -1719,12 +1868,24 @@ private fun PreviewTargetSection(
                             )
                         }
                         FitSingleLineText(
-                            text = "${pixelSample.estimatedNameEn} • ${pixelSample.hexCode} • (${(normX * 100).roundToInt()}%, ${(normY * 100).roundToInt()}%)",
+                            text = "${pixelSample.estimatedNameEn} • ${pixelSample.hexCode} • L*${pixelSample.labL.roundToInt()} a*${pixelSample.labA.roundToInt()} b*${pixelSample.labB.roundToInt()}",
                             style = MaterialTheme.typography.labelMedium,
                             fontFamily = MonoFontFamily,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            minFontSize = 9.sp
+                            minFontSize = 8.5.sp
                         )
+                        if (pixelSample.whiteBalanceApplied) {
+                            FitSingleLineText(
+                                text = appLanguage.pick(
+                                    "ปรับแก้สีจาก ${pixelSample.rawHexCode} → ${pixelSample.hexCode}",
+                                    "Calibrated ${pixelSample.rawHexCode} → ${pixelSample.hexCode}"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium,
+                                minFontSize = 8.5.sp
+                            )
+                        }
                         previewFruitAssessment?.let { ripeness ->
                             FitSingleLineText(
                                 text = appLanguage.pick(ripeness.statusSummaryTh, ripeness.statusSummaryEn),
@@ -1736,6 +1897,62 @@ private fun PreviewTargetSection(
                         }
                     }
                 }
+
+                if (isPickingWhiteCard) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.testTag("preview_white_card_prompt")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Colorize,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = appLanguage.pick(
+                                    "โหมดเทียบสีขาว: แตะจุดที่เป็นสีขาว/เทากลางในภาพ (เช่น กระดาษขาว)",
+                                    "White Card mode: Tap a white or neutral grey surface in the photo"
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                OpticalCalibrationStrip(
+                    whiteBalanceMode = whiteBalanceMode,
+                    whiteCardProfile = whiteCardProfile,
+                    isPickingWhiteCard = isPickingWhiteCard,
+                    ambientLight = ambientLight,
+                    appLanguage = appLanguage,
+                    canSampleLiveWhite = !isAnalyzing,
+                    onToggleAutoWb = {
+                        onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                        onToggleAutoWhiteBalance()
+                    },
+                    onWhiteCardClick = {
+                        onPlayHaptic(ScanHapticPattern.TOGGLE_ACTION)
+                        if (whiteCardProfile != null) {
+                            onClearWhiteCardCalibration()
+                        } else {
+                            onToggleWhiteCardPickMode()
+                        }
+                    },
+                    wbTestTag = "preview_wb_toggle",
+                    whiteCardTestTag = "preview_white_card_button"
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2793,3 +3010,147 @@ private fun ScanErrorOnlySection(
         }
     }
 }
+
+@Composable
+private fun OpticalCalibrationStrip(
+    whiteBalanceMode: WhiteBalanceMode,
+    whiteCardProfile: WhiteCalibrationProfile?,
+    isPickingWhiteCard: Boolean,
+    ambientLight: AmbientLightReading,
+    appLanguage: AppLanguage,
+    canSampleLiveWhite: Boolean,
+    onToggleAutoWb: () -> Unit,
+    onWhiteCardClick: () -> Unit,
+    wbTestTag: String,
+    whiteCardTestTag: String
+) {
+    val midnight = LocalMidnightUiPalette.current
+    val adaptiveColors = LocalAdaptiveColors.current
+    val isWbActive = whiteBalanceMode != WhiteBalanceMode.OFF
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            selected = isWbActive,
+            onClick = onToggleAutoWb,
+            shape = RoundedCornerShape(12.dp),
+            color = if (isWbActive) midnight.cobaltTileStart else MaterialTheme.colorScheme.surface,
+            contentColor = if (isWbActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            border = BorderStroke(
+                width = if (isWbActive) 1.4.dp else 1.dp,
+                color = if (isWbActive) midnight.cobaltTileBorder else MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .testTag(wbTestTag)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                FitSingleLineText(
+                    text = when (whiteBalanceMode) {
+                        WhiteBalanceMode.OFF -> appLanguage.pickPrimary("WB: ปิด", "WB: Off")
+                        WhiteBalanceMode.AUTO_GRAY_WORLD -> appLanguage.pickPrimary("WB: อัตโนมัติ", "Auto WB")
+                        WhiteBalanceMode.WHITE_CARD -> appLanguage.pickPrimary("WB: สีขาว", "WB: White")
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isWbActive) FontWeight.Bold else FontWeight.Medium,
+                    minFontSize = 8.5.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+        }
+
+        val whiteActive = whiteCardProfile != null || isPickingWhiteCard
+        Surface(
+            selected = whiteActive,
+            onClick = onWhiteCardClick,
+            enabled = canSampleLiveWhite || whiteCardProfile != null,
+            shape = RoundedCornerShape(12.dp),
+            color = if (whiteActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            contentColor = if (whiteActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(
+                width = if (whiteActive) 1.4.dp else 1.dp,
+                color = if (whiteActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .testTag(whiteCardTestTag)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = if (whiteCardProfile != null) Icons.Rounded.Close else Icons.Rounded.Colorize,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                FitSingleLineText(
+                    text = when {
+                        whiteCardProfile != null -> appLanguage.pickPrimary("ล้างจุดขาว", "Clear White")
+                        isPickingWhiteCard -> appLanguage.pickPrimary("ยกเลิก", "Cancel")
+                        else -> appLanguage.pickPrimary("เทียบสีขาว", "White Card")
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (whiteActive) FontWeight.Bold else FontWeight.Medium,
+                    minFontSize = 8.5.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+        }
+
+        if (ambientLight.status != AmbientLightStatus.UNAVAILABLE && ambientLight.lux != null) {
+            val isAlertLux = ambientLight.status == AmbientLightStatus.VERY_DARK ||
+                ambientLight.status == AmbientLightStatus.VERY_BRIGHT
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (isAlertLux) adaptiveColors.warningContainer else MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = if (isAlertLux) adaptiveColors.onWarningContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isAlertLux) adaptiveColors.warning else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                ),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("scan_lux_badge")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LightMode,
+                        contentDescription = null,
+                        tint = if (isAlertLux) adaptiveColors.warning else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    FitSingleLineText(
+                        text = "${ambientLight.lux.roundToInt()} lx",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = MonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        minFontSize = 8.5.sp
+                    )
+                }
+            }
+        }
+    }
+}
+

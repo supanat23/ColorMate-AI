@@ -1,7 +1,7 @@
 ColorADD® Official Symbol Pack Directory
 ==========================================
 
-ColorMate AI separates official ColorADD® symbol assets from application logic
+ColorSense AI separates official ColorADD® symbol assets from application logic
 so that licensed symbol artwork can be integrated without modifying code.
 
 How to install an officially licensed ColorADD® pack:
@@ -13,4 +13,4 @@ How to install an officially licensed ColorADD® pack:
    coloradd_orange.png, coloradd_green.png, coloradd_purple.png, etc.).
 3. Set "licensedPackInstalled": true in manifest.json (or simply place the
    matching PNG/WEBP files; ColorAddAssetRepository automatically detects them).
-4. Rebuild the app. ColorMate AI will automatically display the official symbols.
+4. Rebuild the app. ColorSense AI will automatically display the official symbols.

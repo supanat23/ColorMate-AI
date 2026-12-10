@@ -490,6 +490,16 @@ fun ColorResultScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         minFontSize = 9.5.sp
                                     )
+                                    if (result.labText.isNotBlank()) {
+                                        FitSingleLineText(
+                                            text = result.labText,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontFamily = MonoFontFamily,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            minFontSize = 9.sp,
+                                            modifier = Modifier.testTag("result_lab_text")
+                                        )
+                                    }
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 OutlinedButton(
@@ -521,6 +531,19 @@ fun ColorResultScreen(
                                         minFontSize = 10.sp
                                     )
                                 }
+                            }
+
+                            val calibrationNote = appLanguage.pick(
+                                result.calibrationSummaryTh.orEmpty(),
+                                result.calibrationSummaryEn.orEmpty()
+                            )
+                            if (calibrationNote.isNotBlank()) {
+                                Text(
+                                    text = calibrationNote,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.testTag("result_calibration_summary")
+                                )
                             }
 
                             Surface(

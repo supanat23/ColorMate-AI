@@ -40,6 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,10 +73,11 @@ fun VisionSetupScreen(
     initialProfile: ColorVisionProfile = ColorVisionProfile.NONE,
     initialThemeOverride: ColorVisionProfile? = null,
     appLanguage: AppLanguage = AppLanguage.THAI,
+    onStartScreening: (() -> Unit)? = null,
     onComplete: (selectedProfile: ColorVisionProfile, themeOverride: ColorVisionProfile?) -> Unit
 ) {
-    var selectedProfile by remember { mutableStateOf(initialProfile) }
-    var selectedThemeOverride by remember {
+    var selectedProfile by remember(initialProfile) { mutableStateOf(initialProfile) }
+    var selectedThemeOverride by remember(initialThemeOverride) {
         mutableStateOf(initialThemeOverride ?: ColorVisionProfile.NONE)
     }
 
@@ -141,7 +143,7 @@ fun VisionSetupScreen(
                     )
                     Text(
                         text = appLanguage.pick(
-                            "ตั้งค่าเริ่มต้นก่อนเข้าสู่ ColorMate AI (เปลี่ยนได้ภายหลัง)",
+                            "ตั้งค่าเริ่มต้นก่อนเข้าสู่ ColorSense AI (เปลี่ยนได้ภายหลัง)",
                             "Initial setup (can be changed anytime in Settings)"
                         ),
                         style = MaterialTheme.typography.bodyMedium,
@@ -184,6 +186,39 @@ fun VisionSetupScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        val screeningLaunchButton: @Composable () -> Unit = {
+            if (onStartScreening != null) {
+                OutlinedButton(
+                    onClick = onStartScreening,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.2.dp, midnight.cobaltTileBorder),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("onboarding_start_screening_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        tint = midnight.ctaGradientEnd,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FitSingleLineText(
+                        text = appLanguage.pickPrimary(
+                            "ไม่แน่ใจ? ทำแบบทดสอบตาบอดสี (Ishihara)",
+                            "Unsure? Take Ishihara Screening Test"
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        minFontSize = 10.5.sp,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }
@@ -390,7 +425,7 @@ fun VisionSetupScreen(
                     .testTag("onboarding_confirm_button")
             ) {
                 FitSingleLineText(
-                    text = appLanguage.pickPrimary("เข้าสู่แอป ColorMate AI", "Enter ColorMate AI"),
+                    text = appLanguage.pickPrimary("เข้าสู่แอป ColorSense AI", "Enter ColorSense AI"),
                     style = MaterialTheme.typography.titleLarge,
                     minFontSize = 13.sp,
                     modifier = Modifier.weight(1f, fill = false)
@@ -433,6 +468,7 @@ fun VisionSetupScreen(
                     ) {
                         headerBlock()
                         activeThemePreviewCard()
+                        screeningLaunchButton()
                         customThemeCard()
                         Spacer(modifier = Modifier.weight(1f, fill = true))
                         confirmButton()
@@ -462,6 +498,7 @@ fun VisionSetupScreen(
                     ) {
                         headerBlock()
                         activeThemePreviewCard()
+                        screeningLaunchButton()
                         profileRadioCards()
                         customThemeCard()
                         Spacer(modifier = Modifier.height(4.dp))

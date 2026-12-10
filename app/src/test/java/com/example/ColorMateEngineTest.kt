@@ -345,4 +345,68 @@ class ColorMateEngineTest {
         assertEquals(ColorFamily.ORANGE, peachOrange.estimatedFamily)
         assertEquals(ShadeIntensity.LIGHT, peachOrange.estimatedShade)
     }
+
+    @Test
+    fun `ciede2000 perceptual difference is symmetric, zero for identical colors, and populates lab coordinates`() {
+        val white = com.example.color.CieLabColorSpace.rgbToLab(255, 255, 255)
+        val blue = com.example.color.CieLabColorSpace.rgbToLab(37, 99, 235)
+        val lightBlue = com.example.color.CieLabColorSpace.rgbToLab(120, 200, 245)
+
+        assertEquals(0.0, com.example.color.CieLabColorSpace.ciede2000(blue, blue), 0.0001)
+        val d1 = com.example.color.CieLabColorSpace.ciede2000(blue, lightBlue)
+        val d2 = com.example.color.CieLabColorSpace.ciede2000(lightBlue, blue)
+        assertEquals(d1, d2, 0.0001)
+        assertTrue(d1 < com.example.color.CieLabColorSpace.ciede2000(blue, white))
+
+        val result = PixelColorAnalyzer.buildLocalColorAnalysisResult(
+            pixelSample = PixelColorAnalyzer.analyzeRgb(37, 99, 235, ambientLux = 420f),
+            visionProfile = ColorVisionProfile.DEUTAN,
+            confusionAlertEnabled = false
+        )
+        assertTrue(result.labText.contains("CIE L*a*b*"))
+        assertTrue(result.calibrationSummaryTh?.contains("420 lx") == true)
+    }
+
+    @Test
+    fun `white card calibration neutralizes warm bulb tint while pitch-black is rejected`() {
+        assertNull(com.example.color.ColorCalibrationEngine.buildWhiteCardProfile(10, 10, 10))
+
+        // White paper illuminated by warm tungsten light (#F2DCAA)
+        val warmProfile = com.example.color.ColorCalibrationEngine.buildWhiteCardProfile(242, 220, 170)
+        assertNotNull(warmProfile)
+        assertTrue(warmProfile!!.gainB > warmProfile.gainR)
+
+        val gains = com.example.color.ColorCalibrationEngine.resolveEffectiveGains(
+            mode = com.example.model.WhiteBalanceMode.WHITE_CARD,
+            whiteCard = warmProfile
+        )
+        val calibratedSample = PixelColorAnalyzer.analyzeRgb(242, 220, 170, gains = gains)
+        assertTrue(calibratedSample.whiteBalanceApplied)
+        assertEquals("#F2DCAA", calibratedSample.rawHexCode)
+        assertEquals(ColorFamily.WHITE, calibratedSample.estimatedFamily)
+    }
+
+    @Test
+    fun `ambient lux classification handles missing sensor and lighting thresholds cleanly`() {
+        assertEquals(
+            com.example.model.AmbientLightStatus.UNAVAILABLE,
+            com.example.color.ColorCalibrationEngine.classifyAmbientLux(null).status
+        )
+        assertEquals(
+            com.example.model.AmbientLightStatus.VERY_DARK,
+            com.example.color.ColorCalibrationEngine.classifyAmbientLux(12f).status
+        )
+        assertEquals(
+            com.example.model.AmbientLightStatus.DIM,
+            com.example.color.ColorCalibrationEngine.classifyAmbientLux(75f).status
+        )
+        assertEquals(
+            com.example.model.AmbientLightStatus.OPTIMAL,
+            com.example.color.ColorCalibrationEngine.classifyAmbientLux(450f).status
+        )
+        assertEquals(
+            com.example.model.AmbientLightStatus.VERY_BRIGHT,
+            com.example.color.ColorCalibrationEngine.classifyAmbientLux(20_000f).status
+        )
+    }
 }

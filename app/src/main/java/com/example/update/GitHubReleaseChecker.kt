@@ -55,7 +55,7 @@ class GitHubReleaseChecker : ReleaseLookupService {
     ): ReleaseCheckOutcome = withContext(Dispatchers.IO) {
         val slug = normalizeRepoSlug(repoInput)
             ?: return@withContext ReleaseCheckOutcome.Error(
-                "กรุณาระบุชื่อ GitHub Repository ในรูปแบบ owner/repo (เช่น username/colormate-ai)"
+                "กรุณาระบุชื่อ GitHub Repository ในรูปแบบ owner/repo (เช่น username/colorsense-ai)"
             )
 
         try {
@@ -122,7 +122,7 @@ class GitHubReleaseChecker : ReleaseLookupService {
             connectTimeout = 8_000
             readTimeout = 8_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "ColorMate-AI-Android")
+            setRequestProperty("User-Agent", "ColorSense-AI-Android")
         }
         return try {
             val code = conn.responseCode

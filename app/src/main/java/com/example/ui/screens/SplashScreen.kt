@@ -67,7 +67,6 @@ import com.example.R
 import com.example.model.AppLanguage
 import com.example.ui.components.ColorAddGraphicSymbol
 import com.example.ui.components.FitSingleLineText
-import com.example.ui.components.LanguageSegmentedRow
 import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
@@ -77,6 +76,7 @@ import com.example.ui.theme.PureWhiteSurface
 @Composable
 fun SplashScreen(
     appLanguage: AppLanguage = AppLanguage.THAI,
+    @Suppress("UNUSED_PARAMETER")
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onNavigateToHome: () -> Unit
 ) {
@@ -135,14 +135,6 @@ fun SplashScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            LanguageSegmentedRow(
-                selectedLanguage = appLanguage,
-                onSelectLanguage = onSelectLanguage,
-                compact = true
-            )
-
             Spacer(modifier = Modifier.height(14.dp))
 
             Box(
@@ -166,7 +158,7 @@ fun SplashScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_splash_emblem),
-                        contentDescription = "โลโก้ ColorMate AI สัญลักษณ์การมองเห็นสีและ AI",
+                        contentDescription = "โลโก้ ColorSense AI สัญลักษณ์การมองเห็นสีและ AI",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -182,7 +174,7 @@ fun SplashScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FitSingleLineText(
-                    text = "ColorMate AI",
+                    text = "ColorSense AI",
                     style = MaterialTheme.typography.displaySmall,
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold,

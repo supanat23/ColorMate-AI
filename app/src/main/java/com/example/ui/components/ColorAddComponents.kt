@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -539,7 +540,7 @@ fun ColorAddLicenseGuideDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = appLanguage.pickPrimary(
-                        "ColorADD® เป็นระบบสัญลักษณ์สากลที่มีลิขสิทธิ์และเครื่องหมายการค้าจดทะเบียนโดย Miguel Neiva (ColorADD.Social) ColorMate AI จึงแยกโฟลเดอร์จัดเก็บไฟล์ไว้โดยเฉพาะ",
+                        "ColorADD® เป็นระบบสัญลักษณ์สากลที่มีลิขสิทธิ์และเครื่องหมายการค้าจดทะเบียนโดย Miguel Neiva (ColorADD.Social) ColorSense AI จึงแยกโฟลเดอร์จัดเก็บไฟล์ไว้โดยเฉพาะ",
                         "ColorADD® is a registered universal color symbol system by Miguel Neiva (ColorADD.Social). Official symbol assets are kept in a dedicated folder."
                     ),
                     style = MaterialTheme.typography.bodyMedium
@@ -561,8 +562,8 @@ fun ColorAddLicenseGuideDialog(
                 )
                 Text(
                     text = appLanguage.pickPrimary(
-                        "2. เมื่อ Build แอปใหม่ ColorMate AI จะตรวจพบไฟล์และแสดงสัญลักษณ์ต้นฉบับให้อัตโนมัติทันที",
-                        "2. Rebuild the app and ColorMate AI will automatically load the licensed symbols."
+                        "2. เมื่อ Build แอปใหม่ ColorSense AI จะตรวจพบไฟล์และแสดงสัญลักษณ์ต้นฉบับให้อัตโนมัติทันที",
+                        "2. Rebuild the app and ColorSense AI will automatically load the licensed symbols."
                     ),
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -777,12 +778,13 @@ fun InteractivePhotoCrosshairBox(
 
     var imageBoxSize by remember { mutableStateOf(IntSize.Zero) }
     var isDragging by remember { mutableStateOf(false) }
+    val currentOnSelectPoint by rememberUpdatedState(onSelectPoint)
 
     fun emitNormalizedOffset(offset: Offset) {
         if (imageBoxSize.width > 0 && imageBoxSize.height > 0) {
             val nx = (offset.x / imageBoxSize.width.toFloat()).coerceIn(0.01f, 0.99f)
             val ny = (offset.y / imageBoxSize.height.toFloat()).coerceIn(0.01f, 0.99f)
-            onSelectPoint(nx, ny)
+            currentOnSelectPoint(nx, ny)
         }
     }
 

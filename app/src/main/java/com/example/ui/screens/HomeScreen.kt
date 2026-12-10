@@ -36,11 +36,8 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Card
@@ -72,13 +69,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.LearningContentCatalog
 import com.example.data.UserPreferences
 import com.example.model.AppLanguage
 import com.example.model.ColorVisionProfile
 import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.FitSingleLineText
-import com.example.ui.components.LanguageSegmentedRow
 import com.example.ui.theme.ColorMateAtmosphericBackdrop
 import com.example.ui.theme.LocalAdaptiveColors
 import com.example.ui.theme.LocalAdaptiveWindowLayout
@@ -91,16 +86,15 @@ fun HomeScreen(
     historyCount: Int = 0,
     onSelectVisionProfile: (ColorVisionProfile) -> Unit,
     onSelectThemeOverride: (ColorVisionProfile?) -> Unit = {},
+    @Suppress("UNUSED_PARAMETER")
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onToggleVoice: () -> Unit,
     onOpenScan: () -> Unit,
     onOpenHistory: () -> Unit = {},
-    onOpenLearning: () -> Unit,
+    onOpenLearning: () -> Unit = {},
     onOpenColorAlert: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit = {}
 ) {
-    val totalLessons = LearningContentCatalog.lessons.size
-    val completedCount = preferences.completedLessons.size
     val adaptiveColors = LocalAdaptiveColors.current
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
     val midnight = LocalMidnightUiPalette.current
@@ -247,174 +241,106 @@ fun HomeScreen(
         }
     }
 
-    val mainMenuGrid: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                HomeMenuTile(
-                    titleMain = lang.pickPrimary("ตรวจจับสี", "Scan Color"),
-                    subtitleSub = "Color & Fruit",
-                    icon = Icons.Rounded.Palette,
-                    gradientStart = midnight.cobaltTileStart,
-                    gradientEnd = midnight.cobaltTileEnd,
-                    borderColor = midnight.cobaltTileBorder,
-                    iconBadgeColor = midnight.cobaltIconBg,
-                    onClick = onOpenScan,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .testTag("menu_scan_color")
-                )
-                HomeMenuTile(
-                    titleMain = lang.pickPrimary("เรียนรู้สี", "Color Learning"),
-                    subtitleSub = "ColorADD® Guide ($completedCount/$totalLessons)",
-                    icon = Icons.Rounded.School,
-                    gradientStart = midnight.copperTileStart,
-                    gradientEnd = midnight.copperTileEnd,
-                    borderColor = midnight.copperTileBorder,
-                    iconBadgeColor = midnight.copperIconBg,
-                    onClick = onOpenLearning,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .testTag("menu_color_learning")
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                HomeMenuTile(
-                    titleMain = lang.pickPrimary("แจ้งเตือนสีสับสน", "Color Alert"),
-                    subtitleSub = if (preferences.confusionAlertEnabled) {
-                        "Confusion Pairs"
-                    } else {
-                        lang.pick("ปิดแจ้งเตือนชั่วคราว", "Alerts Paused")
-                    },
-                    icon = Icons.Rounded.NotificationsActive,
-                    gradientStart = midnight.cobaltTileStart,
-                    gradientEnd = midnight.cobaltTileEnd,
-                    borderColor = midnight.cobaltTileBorder,
-                    iconBadgeColor = midnight.cobaltIconBg,
-                    onClick = onOpenColorAlert,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .testTag("menu_color_alert")
-                )
-                HomeMenuTile(
-                    titleMain = lang.pickPrimary("ตั้งค่าแอป", "Settings"),
-                    subtitleSub = "Voice & Display",
-                    icon = Icons.Rounded.Settings,
-                    gradientStart = midnight.slateTileStart,
-                    gradientEnd = midnight.slateTileEnd,
-                    borderColor = midnight.slateTileBorder,
-                    iconBadgeColor = midnight.slateIconBg,
-                    onClick = onOpenSettings,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .testTag("menu_settings")
-                )
-            }
-        }
-    }
-
-    val historyEntryCard: @Composable () -> Unit = {
-        Card(
-            onClick = onOpenHistory,
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
+    val colorAlertCard: @Composable () -> Unit = {
+        Surface(
+            onClick = onOpenColorAlert,
+            shape = RoundedCornerShape(22.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, midnight.cobaltTileBorder),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 58.dp)
-                .testTag("menu_scan_history")
+                .heightIn(min = 72.dp)
+                .testTag("menu_color_alert")
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = midnight.cobaltIconBg.copy(alpha = 0.9f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp)
+                    .background(
+                        brush = Brush.linearGradient(
+                            colors = listOf(midnight.cobaltTileStart, midnight.cobaltTileEnd)
                         )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    FitSingleLineText(
-                        text = lang.pickPrimary("ประวัติการตรวจจับสี", "Scan History"),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        minFontSize = 11.5.sp
                     )
-                    FitSingleLineText(
-                        text = if (historyCount > 0) {
-                            lang.pick(
-                                "ดูประวัติการสแกนที่ผ่านมา ($historyCount รายการ)",
-                                "View $historyCount saved color scans"
-                            )
-                        } else {
-                            lang.pick(
-                                "ดูประวัติการสแกนที่ผ่านมา",
-                                "Saved color detection results on device"
-                            )
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        minFontSize = 9.5.sp
-                    )
-                }
-                if (historyCount > 0) {
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = midnight.navActivePill.copy(alpha = 0.72f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                        shape = CircleShape,
+                        color = midnight.cobaltIconBg,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = lang.pickPrimary("แจ้งเตือนสีสับสน", "Color Alert"),
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         FitSingleLineText(
-                            text = "$historyCount",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = lang.pickPrimary("แจ้งเตือนสีสับสน", "Color Alert"),
+                            style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            minFontSize = 10.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            minFontSize = 11.sp
+                        )
+                        FitSingleLineText(
+                            text = lang.pick(
+                                "คู่สีที่แยกยาก & ตัวอย่างเสียงเตือน",
+                                "Confusion pairs & alert voice preview"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.80f),
+                            minFontSize = 9.sp
                         )
                     }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (preferences.confusionAlertEnabled) {
+                            Color.White.copy(alpha = 0.18f)
+                        } else {
+                            Color.Black.copy(alpha = 0.25f)
+                        },
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
+                    ) {
+                        FitSingleLineText(
+                            text = if (preferences.confusionAlertEnabled) {
+                                lang.pickPrimary("เปิดอยู่", "ON")
+                            } else {
+                                lang.pickPrimary("ปิดอยู่", "OFF")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            minFontSize = 8.5.sp,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.80f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
 
     val visionProfileAccordion: @Composable () -> Unit = {
         ExpandableSectionCard(
-            title = lang.pickPrimary("โปรไฟล์การมองเห็น", "Vision Profile"),
-            subtitle = lang.pickPrimary("ปรับโปรไฟล์และธีมการแสดงผล", "Tap to choose CVD profile & theme"),
-            summaryBadge = preferences.effectiveThemeProfile.titleEn,
+            title = lang.pickPrimary("โปรไฟล์การมองเห็นสี", "Vision Profile"),
+            subtitle = lang.pickPrimary("ปรับโปรไฟล์และธีมสีของแอป", "Adjust CVD profile & display theme"),
+            summaryBadge = preferences.effectiveThemeProfile.shortBadge(lang),
             icon = Icons.Rounded.Visibility,
             headerTestTag = "home_vision_profile_header"
         ) {
@@ -571,7 +497,7 @@ fun HomeScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     FitSingleLineText(
-                        text = "ColorMate AI",
+                        text = "ColorSense AI",
                         style = MaterialTheme.typography.headlineSmall,
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
@@ -628,12 +554,6 @@ fun HomeScreen(
                 }
             }
 
-            LanguageSegmentedRow(
-                selectedLanguage = lang,
-                onSelectLanguage = onSelectLanguage,
-                modifier = Modifier.fillMaxWidth()
-            )
-
             if (adaptiveWindow.isTwoColumnLandscapeOrTablet) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -642,108 +562,42 @@ fun HomeScreen(
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         heroScanCard()
-                        historyEntryCard()
                         privacyAccordion()
                     }
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        mainMenuGrid()
+                        FitSingleLineText(
+                            text = lang.pickPrimary("เครื่องมือและโปรไฟล์สายตา", "Vision Tools & Profile"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                            minFontSize = 10.sp
+                        )
+                        colorAlertCard()
                         visionProfileAccordion()
                     }
                 }
             } else {
                 heroScanCard()
-                mainMenuGrid()
-                historyEntryCard()
+                Spacer(modifier = Modifier.height(2.dp))
+                FitSingleLineText(
+                    text = lang.pickPrimary("เครื่องมือและโปรไฟล์สายตา", "Vision Tools & Profile"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    minFontSize = 10.sp
+                )
+                colorAlertCard()
                 visionProfileAccordion()
                 privacyAccordion()
             }
 
             Spacer(modifier = Modifier.height(6.dp))
-        }
-    }
-}
-
-@Composable
-private fun HomeMenuTile(
-    titleMain: String,
-    subtitleSub: String,
-    icon: ImageVector,
-    gradientStart: Color,
-    gradientEnd: Color,
-    borderColor: Color,
-    iconBadgeColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, borderColor),
-        modifier = modifier.heightIn(min = 74.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(gradientStart, gradientEnd)
-                    )
-                )
-                .padding(horizontal = 10.dp, vertical = 12.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = iconBadgeColor,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = titleMain,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    FitSingleLineText(
-                        text = titleMain,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        minFontSize = 8.sp
-                    )
-                    FitSingleLineText(
-                        text = subtitleSub,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.78f),
-                        minFontSize = 7.5.sp
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.72f),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
         }
     }
 }

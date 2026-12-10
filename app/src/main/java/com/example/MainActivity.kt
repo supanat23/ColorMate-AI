@@ -25,6 +25,9 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -35,12 +38,15 @@ import androidx.navigation.compose.rememberNavController
 import com.example.firebase.configureAppCheck
 import com.example.haptic.ScanHapticPattern
 import com.example.model.AppLanguage
+import com.example.model.ColorVisionProfile
 import com.example.ui.components.ColorMateBottomNavigationBar
 import com.example.ui.components.ColorMateNavigationRail
 import com.example.ui.screens.ColorAlertScreen
 import com.example.ui.screens.ColorLearningScreen
 import com.example.ui.screens.ColorResultScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.IshiharaScreeningScreen
+import com.example.ui.screens.LanguageSetupScreen
 import com.example.ui.screens.ScanColorScreen
 import com.example.ui.screens.ScanHistoryScreen
 import com.example.ui.screens.SettingsScreen
@@ -53,6 +59,9 @@ import com.example.viewmodel.VolumeCameraAction
 
 object AppRoutes {
     const val SPLASH = "splash"
+    const val LANGUAGE_SETUP = "language_setup"
+    const val ISHIHARA_SCREENING = "ishihara_screening"
+    const val ISHIHARA_SCREENING_DIRECT = "ishihara_screening_direct"
     const val ONBOARDING = "vision_setup"
     const val HOME = "home"
     const val SCAN = "scan_color"
@@ -109,6 +118,9 @@ class MainActivity : ComponentActivity() {
             val scanHistory by viewModel.scanHistory.collectAsStateWithLifecycle()
             val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
             val ttsStatusNote by viewModel.ttsStatusNote.collectAsStateWithLifecycle()
+            val whiteBalanceMode by viewModel.whiteBalanceMode.collectAsStateWithLifecycle()
+            val whiteCardProfile by viewModel.whiteCardProfile.collectAsStateWithLifecycle()
+            val isPickingWhiteCard by viewModel.isPickingWhiteCard.collectAsStateWithLifecycle()
 
             ColorMateTheme(
                 visionProfile = preferences.effectiveThemeProfile,
@@ -157,7 +169,10 @@ class MainActivity : ComponentActivity() {
                         dualCompareState = dualCompareState,
                         scanHistory = scanHistory,
                         isSpeaking = isSpeaking,
-                        ttsStatusNote = ttsStatusNote
+                        ttsStatusNote = ttsStatusNote,
+                        whiteBalanceMode = whiteBalanceMode,
+                        whiteCardProfile = whiteCardProfile,
+                        isPickingWhiteCard = isPickingWhiteCard
                     )
                 }
             }
@@ -177,6 +192,9 @@ fun ColorMateAdaptiveShell(
     val adaptiveWindow = LocalAdaptiveWindowLayout.current
     val showRail = adaptiveWindow.shouldUseNavigationRail &&
         currentRoute != AppRoutes.SPLASH &&
+        currentRoute != AppRoutes.LANGUAGE_SETUP &&
+        currentRoute != AppRoutes.ISHIHARA_SCREENING &&
+        currentRoute != AppRoutes.ISHIHARA_SCREENING_DIRECT &&
         currentRoute != AppRoutes.ONBOARDING
 
     val showBottomBar = !showRail && currentRoute in setOf(
@@ -254,8 +272,13 @@ private fun ColorMateNavHost(
     dualCompareState: com.example.viewmodel.DualCompareState,
     scanHistory: List<com.example.data.history.ScanHistoryEntity>,
     isSpeaking: Boolean,
-    ttsStatusNote: String?
+    ttsStatusNote: String?,
+    whiteBalanceMode: com.example.model.WhiteBalanceMode,
+    whiteCardProfile: com.example.model.WhiteCalibrationProfile?,
+    isPickingWhiteCard: Boolean
 ) {
+    var prefilledOnboardingProfile by remember { mutableStateOf<ColorVisionProfile?>(null) }
+
     NavHost(
         navController = navController,
         startDestination = AppRoutes.SPLASH
@@ -263,12 +286,11 @@ private fun ColorMateNavHost(
         composable(AppRoutes.SPLASH) {
                         SplashScreen(
                             appLanguage = preferences.appLanguage,
-                            onSelectLanguage = viewModel::setAppLanguage,
                             onNavigateToHome = {
-                                val nextRoute = if (preferences.hasCompletedOnboarding) {
-                                    AppRoutes.HOME
-                                } else {
-                                    AppRoutes.ONBOARDING
+                                val nextRoute = when {
+                                    !preferences.hasCompletedLanguageSetup -> AppRoutes.LANGUAGE_SETUP
+                                    !preferences.hasCompletedOnboarding -> AppRoutes.ISHIHARA_SCREENING
+                                    else -> AppRoutes.HOME
                                 }
                                 navController.navigate(nextRoute) {
                                     popUpTo(AppRoutes.SPLASH) { inclusive = true }
@@ -278,12 +300,87 @@ private fun ColorMateNavHost(
                         )
                     }
 
+                    composable(AppRoutes.LANGUAGE_SETUP) {
+                        LanguageSetupScreen(
+                            initialLanguage = preferences.appLanguage,
+                            systemDefaultLanguage = AppLanguage.systemDefault(),
+                            onConfirmLanguage = { chosenLanguage ->
+                                viewModel.completeLanguageSetup(chosenLanguage)
+                                prefilledOnboardingProfile = null
+                                val nextRoute = if (preferences.hasCompletedOnboarding) {
+                                    AppRoutes.HOME
+                                } else {
+                                    AppRoutes.ISHIHARA_SCREENING
+                                }
+                                navController.navigate(nextRoute) {
+                                    popUpTo(AppRoutes.LANGUAGE_SETUP) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+
+                    composable(AppRoutes.ISHIHARA_SCREENING) {
+                        IshiharaScreeningScreen(
+                            appLanguage = preferences.appLanguage,
+                            startDirectly = false,
+                            isStandalone = false,
+                            onApplyDetectedProfile = { detectedProfile ->
+                                prefilledOnboardingProfile = null
+                                val override = if (detectedProfile == ColorVisionProfile.NONE) {
+                                    ColorVisionProfile.NONE
+                                } else {
+                                    null
+                                }
+                                viewModel.completeOnboarding(detectedProfile, override)
+                                navController.navigate(AppRoutes.HOME) {
+                                    popUpTo(AppRoutes.ISHIHARA_SCREENING) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onSkipOrAdjustManually = { detectedProfile ->
+                                prefilledOnboardingProfile = detectedProfile
+                                navController.navigate(AppRoutes.ONBOARDING) {
+                                    popUpTo(AppRoutes.ISHIHARA_SCREENING) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+
+                    composable(AppRoutes.ISHIHARA_SCREENING_DIRECT) {
+                        IshiharaScreeningScreen(
+                            appLanguage = preferences.appLanguage,
+                            startDirectly = true,
+                            isStandalone = true,
+                            onApplyDetectedProfile = { detectedProfile ->
+                                prefilledOnboardingProfile = detectedProfile
+                                viewModel.setVisionProfile(detectedProfile)
+                                navController.popBackStack()
+                            },
+                            onSkipOrAdjustManually = { detectedProfile ->
+                                prefilledOnboardingProfile = detectedProfile
+                                navController.navigate(AppRoutes.ONBOARDING) {
+                                    popUpTo(AppRoutes.ISHIHARA_SCREENING_DIRECT) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onBack = {
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+
                     composable(AppRoutes.ONBOARDING) {
                         VisionSetupScreen(
-                            initialProfile = preferences.visionProfile,
+                            initialProfile = prefilledOnboardingProfile ?: preferences.visionProfile,
                             initialThemeOverride = preferences.themeProfileOverride,
                             appLanguage = preferences.appLanguage,
+                            onStartScreening = {
+                                navController.navigate(AppRoutes.ISHIHARA_SCREENING_DIRECT)
+                            },
                             onComplete = { selectedProfile, themeOverride ->
+                                prefilledOnboardingProfile = null
                                 viewModel.completeOnboarding(selectedProfile, themeOverride)
                                 navController.navigate(AppRoutes.HOME) {
                                     popUpTo(AppRoutes.ONBOARDING) { inclusive = true }
@@ -373,6 +470,16 @@ private fun ColorMateNavHost(
                                 }
                             },
                             onResetToCamera = viewModel::resetToLiveCamera,
+                            whiteBalanceMode = whiteBalanceMode,
+                            whiteCardProfile = whiteCardProfile,
+                            isPickingWhiteCard = isPickingWhiteCard,
+                            onToggleAutoWhiteBalance = viewModel::toggleAutoWhiteBalance,
+                            onToggleWhiteCardPickMode = viewModel::toggleWhiteCardPickMode,
+                            onCalibrateWhiteCardRgb = { r, g, b ->
+                                viewModel.calibrateWhiteCardFromRgb(r, g, b)
+                            },
+                            onClearWhiteCardCalibration = viewModel::clearWhiteCardCalibration,
+                            onAmbientLuxChanged = viewModel::updateAmbientLux,
                             onBack = {
                                 viewModel.stopSpeaking()
                                 navController.popBackStack()
@@ -468,13 +575,17 @@ private fun ColorMateNavHost(
                             onOpenColorAlertSettings = {
                                 navController.navigate(AppRoutes.COLOR_ALERT)
                             },
+                            onOpenIshiharaScreening = {
+                                navController.navigate(AppRoutes.ISHIHARA_SCREENING_DIRECT)
+                            },
                             onReopenVisionSetup = {
+                                prefilledOnboardingProfile = null
                                 navController.navigate(AppRoutes.ONBOARDING)
                             },
                             onTestThaiVoice = {
                                 viewModel.speakBilingualText(
-                                    "สวัสดีครับ นี่คือเสียงทดสอบภาษาไทยจากแอป ColorMate AI",
-                                    "Hello, this is a voice test from ColorMate AI."
+                                    "สวัสดีครับ นี่คือเสียงทดสอบภาษาไทยจากแอป ColorSense AI",
+                                    "Hello, this is a voice test from ColorSense AI."
                                 )
                             },
                             onBack = {

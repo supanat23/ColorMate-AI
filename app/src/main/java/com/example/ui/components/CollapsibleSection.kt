@@ -294,7 +294,7 @@ fun LanguageSegmentedRow(
 }
 
 @Composable
-private fun LanguageCircularFlagBadge(
+internal fun LanguageCircularFlagBadge(
     language: AppLanguage,
     modifier: Modifier = Modifier
 ) {
